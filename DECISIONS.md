@@ -1,0 +1,157 @@
+# Decisions
+
+Choices made while following `roadmap.md`, recorded wherever the roadmap was
+silent, ambiguous, or where this checkout's workspace rules override a roadmap
+default. One entry per decision, newest last.
+
+## D-001 - Git flow: `main` <- `develop` <- `feature/*`
+
+The roadmap asks for `main` (stable), `develop` (integration) and one
+`feature/*` branch per phase. `develop` did not exist, so it was created from
+`origin/main` before the stack started. Nothing is committed to `main` or
+`develop` directly, and no PR is merged by the agent.
+
+The eight requested PRs are delivered as a **stack**: each phase branch is cut
+from the previous phase branch, and each PR targets the previous phase branch.
+Only the bottom PR targets `develop`.
+
+## D-002 - Backend is CommonJS, frontend is ESM
+
+The roadmap's backend samples use `require` / `module.exports`, and its coverage
+tool is `nyc`, which instruments CommonJS reliably. The backend therefore stays
+CommonJS (no `"type": "module"`); the React app is ESM as Vite requires. Mixing
+`nyc` with ESM is the reason the two sides deliberately differ.
+
+## D-003 - Ports: 9100 API, 9200 UI, 9300 MySQL on the host
+
+`roadmap.md` assumes `localhost:5000` for the API and `3306` for MySQL. This host
+already has 3306 taken by another project, and the UI is opened from a different
+machine, so `localhost` would resolve on the visitor's computer. The app follows
+the workspace rule instead:
+
+- host 9100 -> backend container 5000 (`PORT` stays 5000, as in the roadmap)
+- host 9200 -> frontend container 80
+- host 9300 -> MySQL container 3306
+
+`backend/.env.example` documents `DB_PORT=9300` for running the API on the host.
+
+## D-004 - The browser talks to one origin only
+
+nginx serves the React build and proxies `/api/` to `backend:5000` inside the
+Compose network, so the bundle never contains an absolute host URL and CORS is
+not needed for normal use. `VITE_API_URL` stays unset by default; it exists for
+a standalone build or the Vite dev server. `CLIENT_URL` is set to
+`http://169.58.108.61:9200` (never `localhost`) so the CORS allowlist matches the
+origin a browser actually uses.
+
+## D-005 - Frontend tests run on Vitest, not Jest
+
+The roadmap specifies Jest in phase 9. This repo already standardises on Vitest
+for the React/JSX pipeline (no Babel config, same Vite plugin, jsdom
+environment). Phases before phase 9 only need a working `npm test`, so Vitest is
+used until phase 9, where switching to Jest is a decision to take deliberately
+rather than a hidden default.
+
+## D-006 - Sequelize `sync()` instead of SQL migrations
+
+The roadmap asks for `sequelize.sync()` in development and a schema section rather
+than migration files. Models are therefore the single source of truth and the API
+syncs on boot when `DB_SYNC` is true (set in Compose as well, since the assignment
+has no migration step). `db/init` SQL is not used - two sources of schema truth
+would drift apart.
+
+## D-007 - Password hash never leaves the model
+
+`User.prototype.toJSON` deletes `passwordHash`, so a controller that returns a
+user model cannot leak the hash by accident. Services that need the hash compare
+it on the instance instead of serialising it.
+
+## D-008 - Tests never need a database
+
+`tests/setup.js` provides the environment the API validates at require time and
+Mocha loads it before every spec, while repositories are stubbed with Sinon. That
+keeps unit tests fast and lets them run in CI without MySQL.
+
+## D-009 - Compose project and containers are namespaced `notes-javeria`
+
+Compose identifies a project by name, and the sibling assignment copy on this host
+(`cohort-10-mern-18272-muhammad`) already uses the project name `notes-app`. With
+the same name here, `docker compose up` matched *its* `db` and `backend` services
+and recreated its containers with this repo's images. The project is therefore
+`notes-javeria` with containers `notes-javeria-{db,backend,frontend}`, and the
+`docker compose` command in this checkout never touches another project's stack.
+
+## D-010 - Signup returns the user, not a token
+
+Roadmap §6 documents `POST /auth/signup` returning `{ user }` and `POST /auth/login`
+returning `{ token, user }`, so signup does not mint a session. The signup page
+calls login straight after a successful registration and then lands on the
+dashboard, which keeps the documented response shape and still gives the "redirect
+to / after signup" behaviour the roadmap asks for in phase 6.
+
+## D-011 - Login answers the same message for both failure modes
+
+An unknown email and a wrong password both return `401 Invalid email or password`,
+and the attempt is logged at `warn` with the email and the reason - never the
+password. The JWT carries only `{ id }`; the user is reloaded on every protected
+request so a deleted account cannot keep using its token.
+
+## D-012 - Another user's note is a 404, not a 403
+
+The roadmap's golden rule is "every note query includes `user_id`". The repository
+filters by owner on read, so a note that exists but belongs to somebody else is
+indistinguishable from a note that does not exist, and the service answers 404.
+403 would confirm the id exists and let a caller enumerate other users' notes.
+
+## D-013 - Sanitising happens in the service, on write
+
+Rich text is sanitised with `sanitize-html` when it is created or updated, so
+whatever is stored is already safe. The editor sends HTML; the allow-list keeps
+formatting tags (p, b, i, u, strong, em, ul, ol, li, h1-h3, a, br, blockquote,
+code, pre) and strips scripts, styles, event handlers and `javascript:` URLs.
+
+## D-014 - Unit tests stub the repositories, and the slices stay honest
+
+The roadmap asks for tests that need no database, so `Sinon` stubs the repository
+and model methods and asserts the arguments they are called with - which is also
+where the "every note query is scoped by user_id" rule is actually checked. The
+consequence is that these tests never prove a real query works; the running stack
+is exercised with curl for that, phase by phase. `tests/helpers/mocks.js` supplies
+`req`/`res` doubles, and `validate.middleware` is tested through a miniature
+Express app with the real error handler so a validation failure is asserted as a
+`400` body, not just as a thrown error.
+
+## D-015 - The session lives in localStorage, validated on load
+
+The token and a cached copy of the user sit in `localStorage` under `notes.token` /
+`notes.user` so a refresh keeps the session. A stored token is never trusted on its
+own: `AuthContext` calls `GET /auth/me` before rendering a protected page, and any
+`401` from any request clears the session and fires an `auth:logout` event that the
+context listens for. Login and signup 401s are excluded, because there a 401 means
+"wrong password", not "dead session".
+
+## D-016 - The editor is TipTap, not react-quill
+
+`roadmap.md` allows "react-quill (or TipTap)". react-quill 2.0 relies on
+`ReactDOM.findDOMNode`, which React 19 removed, so it cannot run on this stack.
+TipTap (ProseMirror) is used instead: `@tiptap/react` + `starter-kit` +
+`underline` + `link`. The toolbar offers exactly what the roadmap lists (bold,
+italic, underline, headings, bullet and numbered lists, link) and the server-side
+allow-list in `note.service` still decides what a note may contain.
+
+The editor route is lazy-loaded, so the 409 kB TipTap chunk is only downloaded when
+a note is opened and the dashboard stays at ~331 kB.
+
+## D-017 - Updates show only the fields that were sent
+
+`PUT /notes/:id` accepts `title`, `content`, or both, and the service builds the
+patch from the keys that are present. The editor sends both, but the API stays
+honest about partial updates (and the route rejects an empty body with 400).
+
+## D-018 - One layout route guards the signed-in pages
+
+`ProtectedLayout` renders `ProtectedRoute` once and then the navbar plus an
+`<Outlet />`, so `/`, `/profile`, `/notes/new` and `/notes/:id` are all guarded by
+the same check instead of four copies of a wrapper. Auth pages (`/login`,
+`/signup`) sit outside it, which is also why the navbar never flashes for a
+signed-out visitor.

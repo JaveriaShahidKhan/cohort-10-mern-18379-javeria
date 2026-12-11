@@ -1,2 +1,168 @@
-# cohort-10-mern-18379-javeria
-Cohort 10 — MERN (NodeJS+ReactJS) assignment for Javeria Shahid Khan
+# Notes App
+
+A full-stack notes application: sign up, log in, and manage your own private
+rich-text notes. Built for the Cohort 10 MERN assignment (Node.js + Express,
+React + Vite, MySQL).
+
+- **Backend** - Node 22 + Express 5, layered `route -> controller -> service -> repository -> model`
+- **Database** - MySQL 8.4 through Sequelize
+- **Frontend** - React 19 + Vite + TipTap, served by nginx on host port **9200**
+
+The work is delivered as one stacked pull request per roadmap phase: see
+`roadmap.md` for the phase list and `DECISIONS.md` for the choices taken along
+the way.
+
+## Status
+
+Delivered as a stack of eight pull requests, one per roadmap phase: setup, backend
+foundation, auth, notes CRUD, backend tests, frontend auth, dashboard + editor, and
+this profile/navbar phase. Signup, login, logout, create/edit/delete notes with a
+rich text editor, search and per-user privacy all work end to end.
+
+Still open in `roadmap.md` (not part of this stack): phase 9 (frontend tests with
+Jest), phase 10 (SonarQube), phase 11 (optional extras) and phase 12 (release).
+Frontend testing today is a Vitest smoke suite (see `DECISIONS.md`, D-005).
+
+## Architecture
+
+```
+browser --► :9200  nginx (static React build)
+                     |  /api/*  --► backend:5000 --► db:3306 (MySQL)
+                     +- everything else -> index.html (SPA fallback)
+```
+
+The browser only ever talks to the frontend origin: nginx proxies `/api/` to the
+API inside the Compose network, so the bundle carries no absolute host URL and
+no CORS is needed. The API port is published too, so endpoints can be exercised
+directly from outside the host.
+
+## Quickstart
+
+```bash
+cp .env.example .env             # optional: override ports and credentials
+docker compose up -d --build     # db + api + ui
+docker compose ps                # all three healthy
+curl -s http://169.58.108.61:9100/api/health
+```
+
+Each app can also run on the host without Compose:
+
+```bash
+docker compose up -d db                      # datastore only, on :9300
+npm --prefix backend install && npm --prefix backend run dev    # API on :5000
+npm --prefix frontend install && npm --prefix frontend run dev  # UI on :5173
+```
+
+## Services and host ports
+
+- `backend` -> `9100:5000` (Express) - `notes-javeria-backend`
+- `db` -> `9300:3306` (MySQL 8.4) - `notes-javeria-db`
+- `frontend` -> `9200:80` (nginx, React build) - `notes-javeria-frontend`
+
+The Compose project is `notes-javeria`. The `javeria` suffix is deliberate: the
+sibling assignment copy on this host already owns the project name `notes-app`
+with containers `notes-db` / `notes-backend` / `notes-frontend`.
+
+Docker publishes on `0.0.0.0` and writes its own iptables rules ahead of ufw, so
+these ports are internet-reachable without a ufw allow rule.
+
+## API
+
+Base path `/api`. Every response is `{ "success": true, "data": ... }` on
+success and `{ "success": false, "message": "..." }` on error.
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/health` | no | `{"success":true,"message":"OK"}` |
+| POST | `/auth/signup` | no | register, 201, 409 on duplicate email |
+| POST | `/auth/login` | no | `{ token, user }`, 401 on bad credentials |
+| GET | `/auth/me` | yes | current user |
+| GET | `/notes` | yes | my notes, `?search=` on title and content |
+| GET | `/notes/:id` | yes | one note |
+| POST | `/notes` | yes | create, 201 |
+| PUT | `/notes/:id` | yes | update title and/or content |
+| DELETE | `/notes/:id` | yes | delete |
+
+Signup and login are rate limited to 20 requests per 15 minutes per IP. Note
+content is sanitised on the server (allow-list: `p b i u strong em ul ol li h1-h3
+a br blockquote code pre`); scripts and event handlers are stripped. Every note
+query is scoped to `user_id`, so another user's note is a 404, never a 403.
+
+```bash
+TOKEN=$(curl -s -X POST http://169.58.108.61:9100/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"Passw0rd123"}' | jq -r .data.token)
+
+curl -s http://169.58.108.61:9100/api/notes -H "Authorization: Bearer $TOKEN"
+```
+
+## Logging and errors
+
+- Pino logs every request and response (method, url, status, duration) through
+  `pino-http`, pretty-printed in development and JSON elsewhere.
+- `req.headers.authorization`, password fields and tokens are redacted.
+- One global error middleware maps `AppError`, Sequelize validation/unique
+  errors and JWT errors to status codes; stack traces stay in the logs.
+
+## Project layout
+
+```
+roadmap.md                the phased plan this repo follows
+DECISIONS.md              choices taken where the roadmap was silent
+docker-compose.yml        base file: db + api today, ui from phase 6
+backend/
+  src/config/env.js       reads and validates every env var, exits on a missing one
+  src/config/logger.js    Pino with redaction, pretty in development
+  src/config/db.js        Sequelize connection, dialect options, boot retry
+  src/models/             User, Note, relations, hash hidden from toJSON
+  src/middleware/         notFound + global error handler
+  src/utils/              AppError, asyncHandler
+  src/routes/             /api router: health, auth, notes
+  src/repositories/       user + note SQL, notes always scoped by user_id
+  src/services/           auth (bcrypt/JWT) and note (sanitise, ownership) rules
+  src/controllers/        thin request/response handlers
+  src/app.js              Express app: logging, helmet, cors, routes, 404, errors
+  src/server.js           connect, sync, listen, graceful shutdown
+  tests/                  Mocha + Chai + Sinon + Supertest, no real database needed
+                          (services, controllers, repositories, middleware, utils)
+  Dockerfile              node:22-slim, npm ci --omit=dev, non-root
+frontend/
+  src/api/                axios instance (token, 401 handling) + auth/notes clients
+  src/context/            AuthContext: session, login, signup, logout
+  src/components/         Navbar, ProtectedLayout/Route, NoteCard, NoteEditor, ConfirmDialog, Loader, Alert
+  src/pages/              Login, Signup, Dashboard, NoteEditorPage, Profile, NotFound
+  src/utils/              stripHtml (previews), formatDate
+  nginx.conf              SPA fallback + /api proxy
+  Dockerfile              Vite build -> nginx:1.29-alpine
+```
+
+## Checks
+
+```bash
+npm --prefix backend test          # 63 Mocha specs, no database needed
+npm --prefix backend run coverage  # nyc: lcov.info + text summary
+npm --prefix backend run lint
+npm --prefix frontend test && npm --prefix frontend run lint && npm --prefix frontend run build
+```
+
+Coverage today: 100% statements on `src/services`, `src/controllers`,
+`src/repositories` and `src/middleware`; 89.7% across the whole backend. The
+repositories and Sequelize models are stubbed with Sinon, so the suite runs
+without MySQL.
+
+Unit tests do not prove the flow: exercise the running stack before calling a
+change done.
+
+## Configuration
+
+`docker-compose.yml` reads `${VAR:-default}` values, so no `.env` is required.
+`backend/.env.example` and `frontend/.env.example` document running each service
+on the host, and `backend/src/config/env.js` is the authoritative list of
+backend variables.
+
+## Notes
+
+- This checkout is local development only. Nothing here deploys.
+- `.env` is gitignored; every new variable goes into `.env.example` with a comment.
+- Nothing may point at `localhost`: the UI is opened from another machine, so
+  `localhost` would resolve on the visitor's computer. See `DECISIONS.md`.

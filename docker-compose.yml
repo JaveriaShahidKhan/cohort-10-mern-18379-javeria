@@ -1,0 +1,114 @@
+# Notes app (Cohort 10 assignment). Base file only - this checkout is local
+# development, nothing here deploys and no overlay is ever auto-loaded.
+#
+# Host ports in use by other projects on this machine: 5100, 5200, 4000, 4001,
+# 6100, 6101, 6200, 6201, 7200, 7300, 8100, 8200, 9000, 1001, 3306, 65432.
+# This stack therefore holds 9100 (API), 9200 (UI) and 9300 (MySQL).
+#
+# The compose project name and container names are namespaced with "javeria" on
+# purpose: the sibling assignment copy (cohort-10-mern-18272-muhammad) already
+# uses the project name "notes-app" with containers notes-db/notes-backend/
+# notes-frontend, and a bare "notes-app" here would recreate that stack.
+#
+# Run from this directory: docker compose up -d --build
+name: notes-javeria
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: notes-javeria-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-notes_app}
+      MYSQL_USER: ${MYSQL_USER:-notesuser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-notespw}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "${DB_PORT:-9300}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [appnet]
+
+  backend:
+    build:
+      context: ./backend
+    container_name: notes-javeria-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-notes_app}
+      DB_USER: ${MYSQL_USER:-notesuser}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-notespw}
+      DB_PUBLIC_KEY_RETRIEVAL: ${DB_PUBLIC_KEY_RETRIEVAL:-true}
+      # The assignment has no migration step: Sequelize syncs the models on boot.
+      DB_SYNC: "true"
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-32-characters}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Browser origin allowed by CORS - the host address, never localhost.
+      CLIENT_URL: ${CLIENT_URL:-http://169.58.108.61:9200}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-9100}:5000"
+    healthcheck:
+      test:
+        ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    networks: [appnet]
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: notes-javeria-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-9200}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks: [appnet]
+
+volumes:
+  mysql_data:
+
+networks:
+  appnet:
+    driver: bridge
+
+# Phase 10 (SonarQube) adds a scanner service here. It is left commented out so a
+# plain `docker compose up` stays light - uncomment it, and add a `sonar_data`
+# volume, when that phase starts.
+#
+#  sonarqube:
+#    image: sonarqube:community
+#    container_name: notes-javeria-sonarqube
+#    ports:
+#      - "9000:9000"
+#    volumes:
+#      - sonar_data:/opt/sq/data
+#    networks: [appnet]
