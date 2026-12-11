@@ -1,32 +1,29 @@
-import { useEffect, useState } from "react";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { AuthProvider } from "./context/AuthContext";
+import Dashboard from "./pages/Dashboard";
+import Login from "./pages/Login";
+import NotFound from "./pages/NotFound";
+import Signup from "./pages/Signup";
 
-// Phase 1 placeholder. Phase 6 replaces this with the router and the real pages.
 export default function App() {
-  const [health, setHealth] = useState("checking...");
-
-  useEffect(() => {
-    let cancelled = false;
-
-    fetch("/api/health")
-      .then((response) => response.json())
-      .then((body) => {
-        if (!cancelled) setHealth(body.message ?? "ok");
-      })
-      .catch(() => {
-        if (!cancelled) setHealth("API not reachable");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   return (
-    <main className="app">
-      <h1>Notes App</h1>
-      <p>
-        Project setup complete. API health: <strong>{health}</strong>
-      </p>
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

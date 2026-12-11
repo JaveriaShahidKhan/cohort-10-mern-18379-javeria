@@ -1,0 +1,100 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import Alert from "../components/Alert";
+import { useAuth } from "../context/AuthContext";
+import { apiErrorMessage } from "../api/axiosInstance";
+
+export default function Signup() {
+  const { signup } = useAuth();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  // Mirrors the backend rules so the first failure is caught before the request.
+  function validate() {
+    const name = form.name.trim();
+    if (name.length < 2 || name.length > 100) return "Name must be 2 to 100 characters";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return "Enter a valid email address";
+    if (form.password.length < 8) return "Password must be at least 8 characters";
+    if (!/[A-Za-z]/.test(form.password)) return "Password must contain a letter";
+    if (!/[0-9]/.test(form.password)) return "Password must contain a number";
+    return "";
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const validationError = validate();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    setError("");
+    setSubmitting(true);
+    try {
+      await signup({ name: form.name.trim(), email: form.email.trim(), password: form.password });
+      navigate("/", { replace: true });
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="auth">
+      <section className="card auth__card">
+        <h1>Create your account</h1>
+        <p className="muted">Your notes are private to you.</p>
+
+        <form onSubmit={handleSubmit} noValidate>
+          <label htmlFor="name">Name</label>
+          <input
+            id="name"
+            type="text"
+            autoComplete="name"
+            value={form.name}
+            onChange={(event) => update("name", event.target.value)}
+            disabled={submitting}
+          />
+
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={form.email}
+            onChange={(event) => update("email", event.target.value)}
+            disabled={submitting}
+          />
+
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            value={form.password}
+            onChange={(event) => update("password", event.target.value)}
+            disabled={submitting}
+          />
+          <small className="muted">At least 8 characters, with a letter and a number.</small>
+
+          <Alert>{error}</Alert>
+
+          <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
+            {submitting ? "Creating account..." : "Create account"}
+          </button>
+        </form>
+
+        <p className="muted auth__switch">
+          Already have an account? <Link to="/login">Sign in</Link>
+        </p>
+      </section>
+    </main>
+  );
+}
