@@ -389,14 +389,14 @@ module.exports = (err, req, res, next) => {
 **Goal:** Private notes API.
 
 **Tasks**
-- [ ] `note.repository.js`: `findAllByUser(userId, search)`, `findOneByUser(id, userId)`, `create`, `update`, `delete`
-- [ ] `note.service.js`:
+- [x] `note.repository.js`: `findAllByUser(userId, search)`, `findOneByUser(id, userId)`, `create`, `update`, `delete`
+- [x] `note.service.js`:
   - sanitize `content` with `sanitize-html` (allow safe tags: p, b, i, u, strong, em, ul, ol, li, h1-h3, a, br, blockquote, code, pre)
   - throw 404 `AppError` if the note is not found or belongs to someone else
-- [ ] `note.controller.js` and `note.routes.js` (all routes use `protect`)
-- [ ] Validation for create and update
-- [ ] `GET /notes` sorted by `updated_at` DESC; support `?search=` on title and content
-- [ ] Log activities: note created, updated, deleted (include `userId` and `noteId`)
+- [x] `note.controller.js` and `note.routes.js` (all routes use `protect`)
+- [x] Validation for create and update
+- [x] `GET /notes` sorted by `updated_at` DESC; support `?search=` on title and content
+- [x] Log activities: note created, updated, deleted (include `userId` and `noteId`)
 
 **Done when:**
 - All 5 endpoints work in Postman
@@ -689,7 +689,7 @@ sonar.host.url=http://localhost:9000
 | 1 | Setup and Git | [x] |
 | 2 | Backend foundation | [x] |
 | 3 | Auth backend | [x] |
-| 4 | Notes CRUD backend | [ ] |
+| 4 | Notes CRUD backend | [x] |
 | 5 | Backend tests | [ ] |
 | 6 | Frontend auth | [ ] |
 | 7 | Dashboard and editor | [ ] |

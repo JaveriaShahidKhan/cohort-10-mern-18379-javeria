@@ -60,9 +60,30 @@ these ports are internet-reachable without a ufw allow rule.
 Base path `/api`. Every response is `{ "success": true, "data": ... }` on
 success and `{ "success": false, "message": "..." }` on error.
 
-- `GET /health` -> `{"success":true,"message":"OK"}`
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/health` | no | `{"success":true,"message":"OK"}` |
+| POST | `/auth/signup` | no | register, 201, 409 on duplicate email |
+| POST | `/auth/login` | no | `{ token, user }`, 401 on bad credentials |
+| GET | `/auth/me` | yes | current user |
+| GET | `/notes` | yes | my notes, `?search=` on title and content |
+| GET | `/notes/:id` | yes | one note |
+| POST | `/notes` | yes | create, 201 |
+| PUT | `/notes/:id` | yes | update title and/or content |
+| DELETE | `/notes/:id` | yes | delete |
 
-Auth and notes endpoints arrive in phases 3 and 4.
+Signup and login are rate limited to 20 requests per 15 minutes per IP. Note
+content is sanitised on the server (allow-list: `p b i u strong em ul ol li h1-h3
+a br blockquote code pre`); scripts and event handlers are stripped. Every note
+query is scoped to `user_id`, so another user's note is a 404, never a 403.
+
+```bash
+TOKEN=$(curl -s -X POST http://169.58.108.61:9100/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"Passw0rd123"}' | jq -r .data.token)
+
+curl -s http://169.58.108.61:9100/api/notes -H "Authorization: Bearer $TOKEN"
+```
 
 ## Logging and errors
 
@@ -85,7 +106,10 @@ backend/
   src/models/             User, Note, relations, hash hidden from toJSON
   src/middleware/         notFound + global error handler
   src/utils/              AppError, asyncHandler
-  src/routes/             /api router (health today)
+  src/routes/             /api router: health, auth, notes
+  src/repositories/       user + note SQL, notes always scoped by user_id
+  src/services/           auth (bcrypt/JWT) and note (sanitise, ownership) rules
+  src/controllers/        thin request/response handlers
   src/app.js              Express app: logging, helmet, cors, routes, 404, errors
   src/server.js           connect, sync, listen, graceful shutdown
   tests/                  Mocha + Chai + Supertest, Sinon-stubbed (no real database)
