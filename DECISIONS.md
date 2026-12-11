@@ -109,3 +109,14 @@ Rich text is sanitised with `sanitize-html` when it is created or updated, so
 whatever is stored is already safe. The editor sends HTML; the allow-list keeps
 formatting tags (p, b, i, u, strong, em, ul, ol, li, h1-h3, a, br, blockquote,
 code, pre) and strips scripts, styles, event handlers and `javascript:` URLs.
+
+## D-014 - Unit tests stub the repositories, and the slices stay honest
+
+The roadmap asks for tests that need no database, so `Sinon` stubs the repository
+and model methods and asserts the arguments they are called with - which is also
+where the "every note query is scoped by user_id" rule is actually checked. The
+consequence is that these tests never prove a real query works; the running stack
+is exercised with curl for that, phase by phase. `tests/helpers/mocks.js` supplies
+`req`/`res` doubles, and `validate.middleware` is tested through a miniature
+Express app with the real error handler so a validation failure is asserted as a
+`400` body, not just as a thrown error.

@@ -1,0 +1,89 @@
+const { expect } = require("chai");
+const sinon = require("sinon");
+
+const noteController = require("../../src/controllers/note.controller");
+const noteService = require("../../src/services/note.service");
+const { createRequest, createResponse } = require("../helpers/mocks");
+
+// Resolves with what next() got, or undefined once the handler wrote a response.
+function run(handler, req, res) {
+  return new Promise((resolve) => {
+    res.done = () => resolve(undefined);
+    handler(req, res, (error) => resolve(error));
+  });
+}
+
+describe("note.controller", () => {
+  afterEach(() => sinon.restore());
+
+  it("list answers 200 with the notes and passes the search term", async () => {
+    const list = sinon.stub(noteService, "list").resolves([{ id: 1 }]);
+    const res = createResponse();
+
+    await run(noteController.list, createRequest({ user: { id: 9 }, query: { search: "milk" } }), res);
+
+    expect(res.statusCode).to.equal(200);
+    expect(res.body).to.deep.equal({ success: true, data: { notes: [{ id: 1 }] } });
+    expect(list.calledWith(9, { search: "milk" })).to.equal(true);
+  });
+
+  it("getOne converts the id to a number", async () => {
+    const getOne = sinon.stub(noteService, "getOne").resolves({ id: 4 });
+    const res = createResponse();
+
+    await run(noteController.getOne, createRequest({ user: { id: 9 }, params: { id: "4" } }), res);
+
+    expect(getOne.calledWith(9, 4)).to.equal(true);
+    expect(res.body.data.note.id).to.equal(4);
+  });
+
+  it("create answers 201 with the note", async () => {
+    sinon.stub(noteService, "create").resolves({ id: 11, title: "t" });
+    const res = createResponse();
+
+    await run(noteController.create, createRequest({ user: { id: 9 }, body: { title: "t" } }), res);
+
+    expect(res.statusCode).to.equal(201);
+    expect(res.body.data.note.id).to.equal(11);
+  });
+
+  it("create forwards a service error to next", async () => {
+    const failure = new Error("nope");
+    sinon.stub(noteService, "create").rejects(failure);
+    const res = createResponse();
+
+    const error = await run(noteController.create, createRequest({ user: { id: 9 }, body: {} }), res);
+
+    expect(error).to.equal(failure);
+  });
+
+  it("update answers 200 with the updated note", async () => {
+    sinon.stub(noteService, "update").resolves({ id: 5, title: "new" });
+    const res = createResponse();
+
+    await run(noteController.update, createRequest({ user: { id: 9 }, params: { id: "5" }, body: { title: "new" } }), res);
+
+    expect(res.statusCode).to.equal(200);
+    expect(res.body.data.note.title).to.equal("new");
+  });
+
+  it("remove answers 200 with the deleted id", async () => {
+    sinon.stub(noteService, "remove").resolves({ id: 5 });
+    const res = createResponse();
+
+    await run(noteController.remove, createRequest({ user: { id: 9 }, params: { id: "5" } }), res);
+
+    expect(res.statusCode).to.equal(200);
+    expect(res.body).to.deep.equal({ success: true, data: { id: 5 } });
+  });
+
+  it("remove turns a missing note into a passed-through 404", async () => {
+    const failure = Object.assign(new Error("Note not found"), { statusCode: 404 });
+    sinon.stub(noteService, "remove").rejects(failure);
+    const res = createResponse();
+
+    const error = await run(noteController.remove, createRequest({ user: { id: 9 }, params: { id: "5" } }), res);
+
+    expect(error.statusCode).to.equal(404);
+  });
+});

@@ -1,0 +1,61 @@
+const { expect } = require("chai");
+const sinon = require("sinon");
+const { Op } = require("sequelize");
+
+const { Note } = require("../../src/models");
+const noteRepository = require("../../src/repositories/note.repository");
+
+describe("note.repository", () => {
+  afterEach(() => sinon.restore());
+
+  it("findAllByUser always filters by user_id and sorts by newest update", async () => {
+    const findAll = sinon.stub(Note, "findAll").resolves([]);
+
+    await noteRepository.findAllByUser(5);
+
+    const options = findAll.firstCall.args[0];
+    expect(options.where.userId).to.equal(5);
+    expect(options.where.userId).to.be.a("number");
+    expect(options.order).to.deep.equal([["updatedAt", "DESC"]]);
+  });
+
+  it("findAllByUser searches title and content when a term is given", async () => {
+    const findAll = sinon.stub(Note, "findAll").resolves([]);
+
+    await noteRepository.findAllByUser(5, "milk");
+
+    const options = findAll.firstCall.args[0];
+    // Op.or is a symbol key, so it is asserted through Op rather than JSON.
+    expect(options.where.userId).to.equal(5);
+    expect(options.where[Op.or]).to.deep.equal([
+      { title: { [Op.like]: "%milk%" } },
+      { content: { [Op.like]: "%milk%" } },
+    ]);
+  });
+
+  it("findOneByUser scopes the lookup to the owner", async () => {
+    const findOne = sinon.stub(Note, "findOne").resolves({ id: 1 });
+
+    await noteRepository.findOneByUser(1, 5);
+
+    expect(findOne.firstCall.args[0]).to.deep.equal({ where: { id: 1, userId: 5 } });
+  });
+
+  it("create stores the owner and the fields", async () => {
+    const create = sinon.stub(Note, "create").resolves({ id: 2 });
+
+    await noteRepository.create({ userId: 5, title: "t", content: "<p>c</p>" });
+
+    expect(create.firstCall.args[0]).to.deep.equal({ userId: 5, title: "t", content: "<p>c</p>" });
+  });
+
+  it("update and remove work on the instance they are given", async () => {
+    const note = { update: sinon.stub().resolves({ id: 3 }), destroy: sinon.stub().resolves() };
+
+    await noteRepository.update(note, { title: "new" });
+    await noteRepository.remove(note);
+
+    expect(note.update.calledWith({ title: "new" })).to.equal(true);
+    expect(note.destroy.calledOnce).to.equal(true);
+  });
+});
