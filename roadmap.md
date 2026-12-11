@@ -478,25 +478,25 @@ module.exports = (err, req, res, next) => {
 **Goal:** Full notes management from the UI.
 
 **Tasks**
-- [ ] `api/notes.api.js`: `getNotes`, `getNote`, `createNote`, `updateNote`, `deleteNote`
-- [ ] `pages/Dashboard.jsx`:
+- [x] `api/notes.api.js`: `getNotes`, `getNote`, `createNote`, `updateNote`, `deleteNote`
+- [x] `pages/Dashboard.jsx`:
   - fetch my notes on load
   - show as cards (title, short text preview with HTML stripped, last updated date)
   - "Create New Note" button
   - click a card to open the editor
   - delete button on each card
   - loading state, empty state ("No notes yet. Create your first note"), error message
-- [ ] `components/NoteEditor.jsx` (rich text):
+- [x] `components/NoteEditor.jsx` (rich text):
   - title input
   - editor toolbar: bold, italic, underline, headings, bullet list, numbered list, link
   - Save and Cancel buttons
-- [ ] `pages/NoteEditorPage.jsx`:
+- [x] `pages/NoteEditorPage.jsx`:
   - `/notes/new` creates a note; `/notes/:id` loads and edits a note
   - after Save or Cancel, go back to the dashboard
   - warn if title is empty
-- [ ] `components/ConfirmDialog.jsx` for delete confirmation
-- [ ] Show success and error messages (simple toast or inline message)
-- [ ] Optional: search bar on the dashboard (debounced, calls `?search=`)
+- [x] `components/ConfirmDialog.jsx` for delete confirmation
+- [x] Show success and error messages (simple toast or inline message)
+- [x] Optional: search bar on the dashboard (debounced, calls `?search=`)
 
 **Done when:** create, edit, and delete all work from the UI and the list updates correctly.
 
@@ -692,7 +692,7 @@ sonar.host.url=http://localhost:9000
 | 4 | Notes CRUD backend | [x] |
 | 5 | Backend tests | [x] |
 | 6 | Frontend auth | [x] |
-| 7 | Dashboard and editor | [ ] |
+| 7 | Dashboard and editor | [x] |
 | 8 | Profile | [ ] |
 | 9 | Frontend tests | [ ] |
 | 10 | SonarQube | [ ] |
