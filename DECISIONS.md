@@ -95,3 +95,17 @@ An unknown email and a wrong password both return `401 Invalid email or password
 and the attempt is logged at `warn` with the email and the reason - never the
 password. The JWT carries only `{ id }`; the user is reloaded on every protected
 request so a deleted account cannot keep using its token.
+
+## D-012 - Another user's note is a 404, not a 403
+
+The roadmap's golden rule is "every note query includes `user_id`". The repository
+filters by owner on read, so a note that exists but belongs to somebody else is
+indistinguishable from a note that does not exist, and the service answers 404.
+403 would confirm the id exists and let a caller enumerate other users' notes.
+
+## D-013 - Sanitising happens in the service, on write
+
+Rich text is sanitised with `sanitize-html` when it is created or updated, so
+whatever is stored is already safe. The editor sends HTML; the allow-list keeps
+formatting tags (p, b, i, u, strong, em, ul, ol, li, h1-h3, a, br, blockquote,
+code, pre) and strips scripts, styles, event handlers and `javascript:` URLs.
