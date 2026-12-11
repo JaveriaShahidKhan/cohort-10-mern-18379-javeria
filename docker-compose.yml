@@ -1,0 +1,56 @@
+# Notes app (Cohort 10 assignment). Base file only - this checkout is local
+# development, nothing here deploys and no overlay is ever auto-loaded.
+#
+# Host ports in use by other projects on this machine: 5100, 5200, 4000, 4001,
+# 6100, 6101, 6200, 6201, 7200, 7300, 8100, 8200, 9000, 1001, 3306, 65432.
+# This stack therefore holds 9100 (API), 9200 (UI) and 9300 (MySQL).
+#
+# Phase 1 of the roadmap only needs the database. The API and UI services join
+# this file in the phases that build them.
+name: notes-app
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: notes-app-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-notes_app}
+      MYSQL_USER: ${MYSQL_USER:-notesuser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-notespw}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "${DB_PORT:-9300}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [appnet]
+
+volumes:
+  mysql_data:
+
+networks:
+  appnet:
+    driver: bridge
+
+# Phase 10 (SonarQube) adds a scanner service here. It is left commented out so a
+# plain `docker compose up` stays light - uncomment it, and add a `sonar_data`
+# volume, when that phase starts.
+#
+#  sonarqube:
+#    image: sonarqube:community
+#    container_name: notes-app-sonarqube
+#    ports:
+#      - "9000:9000"
+#    volumes:
+#      - sonar_data:/opt/sq/data
+#    networks: [appnet]

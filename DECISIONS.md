@@ -1,0 +1,53 @@
+# Decisions
+
+Choices made while following `roadmap.md`, recorded wherever the roadmap was
+silent, ambiguous, or where this checkout's workspace rules override a roadmap
+default. One entry per decision, newest last.
+
+## D-001 - Git flow: `main` <- `develop` <- `feature/*`
+
+The roadmap asks for `main` (stable), `develop` (integration) and one
+`feature/*` branch per phase. `develop` did not exist, so it was created from
+`origin/main` before the stack started. Nothing is committed to `main` or
+`develop` directly, and no PR is merged by the agent.
+
+The eight requested PRs are delivered as a **stack**: each phase branch is cut
+from the previous phase branch, and each PR targets the previous phase branch.
+Only the bottom PR targets `develop`.
+
+## D-002 - Backend is CommonJS, frontend is ESM
+
+The roadmap's backend samples use `require` / `module.exports`, and its coverage
+tool is `nyc`, which instruments CommonJS reliably. The backend therefore stays
+CommonJS (no `"type": "module"`); the React app is ESM as Vite requires. Mixing
+`nyc` with ESM is the reason the two sides deliberately differ.
+
+## D-003 - Ports: 9100 API, 9200 UI, 9300 MySQL on the host
+
+`roadmap.md` assumes `localhost:5000` for the API and `3306` for MySQL. This host
+already has 3306 taken by another project, and the UI is opened from a different
+machine, so `localhost` would resolve on the visitor's computer. The app follows
+the workspace rule instead:
+
+- host 9100 -> backend container 5000 (`PORT` stays 5000, as in the roadmap)
+- host 9200 -> frontend container 80
+- host 9300 -> MySQL container 3306
+
+`backend/.env.example` documents `DB_PORT=9300` for running the API on the host.
+
+## D-004 - The browser talks to one origin only
+
+nginx serves the React build and proxies `/api/` to `backend:5000` inside the
+Compose network, so the bundle never contains an absolute host URL and CORS is
+not needed for normal use. `VITE_API_URL` stays unset by default; it exists for
+a standalone build or the Vite dev server. `CLIENT_URL` is set to
+`http://169.58.108.61:9200` (never `localhost`) so the CORS allowlist matches the
+origin a browser actually uses.
+
+## D-005 - Frontend tests run on Vitest, not Jest
+
+The roadmap specifies Jest in phase 9. This repo already standardises on Vitest
+for the React/JSX pipeline (no Babel config, same Vite plugin, jsdom
+environment). Phases before phase 9 only need a working `npm test`, so Vitest is
+used until phase 9, where switching to Jest is a decision to take deliberately
+rather than a hidden default.

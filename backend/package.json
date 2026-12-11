@@ -1,0 +1,44 @@
+{
+  "name": "notes-app-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Express + Sequelize + MySQL API for the Notes app (Cohort 10 assignment)",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "test": "mocha",
+    "coverage": "nyc --reporter=lcov --reporter=text mocha",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "express-validator": "^7.3.2",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.26.6",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "sanitize-html": "^2.18.2",
+    "sequelize": "^6.37.8"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "chai": "^4.5.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "mocha": "^12.0.3",
+    "nodemon": "^3.1.14",
+    "nyc": "^18.0.0",
+    "pino-pretty": "^13.2.0",
+    "sinon": "^22.1.0",
+    "supertest": "^7.3.2"
+  }
+}
