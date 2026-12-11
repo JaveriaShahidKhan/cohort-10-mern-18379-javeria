@@ -2,7 +2,7 @@
 // uses. Anything missing or malformed stops the process before it listens.
 require("dotenv").config({ quiet: true });
 
-const REQUIRED = ["DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD"];
+const REQUIRED = ["DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "JWT_SECRET"];
 
 function fail(message) {
   console.error(`[config] ${message}`);
@@ -45,6 +45,12 @@ function loadEnv() {
     console.warn(`[config] ${message}`);
   }
 
+  // A short JWT secret is a forgeable token. Development tolerates the example
+  // value, production does not.
+  if (nodeEnv === "production" && process.env.JWT_SECRET.length < 32) {
+    fail("JWT_SECRET must be at least 32 characters in production");
+  }
+
   return {
     nodeEnv,
     isProduction: nodeEnv === "production",
@@ -53,6 +59,11 @@ function loadEnv() {
     clientUrl,
     logLevel: process.env.LOG_LEVEL || (nodeEnv === "test" ? "silent" : "info"),
     dbSync: readBool("DB_SYNC", true),
+    jwt: {
+      secret: process.env.JWT_SECRET,
+      expiresIn: process.env.JWT_EXPIRES_IN || "1d",
+    },
+    bcryptSaltRounds: readInt("BCRYPT_SALT_ROUNDS", 10, { min: 4, max: 15 }),
     db: {
       host: process.env.DB_HOST,
       port: readInt("DB_PORT", 3306),
