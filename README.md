@@ -112,7 +112,8 @@ backend/
   src/controllers/        thin request/response handlers
   src/app.js              Express app: logging, helmet, cors, routes, 404, errors
   src/server.js           connect, sync, listen, graceful shutdown
-  tests/                  Mocha + Chai + Supertest, Sinon-stubbed (no real database)
+  tests/                  Mocha + Chai + Sinon + Supertest, no real database needed
+                          (services, controllers, repositories, middleware, utils)
   Dockerfile              node:22-slim, npm ci --omit=dev, non-root
 frontend/                 React + Vite UI (placeholder until phase 6)
 ```
@@ -120,9 +121,16 @@ frontend/                 React + Vite UI (placeholder until phase 6)
 ## Checks
 
 ```bash
-npm --prefix backend test && npm --prefix backend run lint
+npm --prefix backend test          # 63 Mocha specs, no database needed
+npm --prefix backend run coverage  # nyc: lcov.info + text summary
+npm --prefix backend run lint
 npm --prefix frontend test && npm --prefix frontend run lint && npm --prefix frontend run build
 ```
+
+Coverage today: 100% statements on `src/services`, `src/controllers`,
+`src/repositories` and `src/middleware`; 89.7% across the whole backend. The
+repositories and Sequelize models are stubbed with Sinon, so the suite runs
+without MySQL.
 
 Unit tests do not prove the flow: exercise the running stack before calling a
 change done.

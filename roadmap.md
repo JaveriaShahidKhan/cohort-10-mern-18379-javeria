@@ -412,9 +412,9 @@ module.exports = (err, req, res, next) => {
 **Goal:** Reliable tests for critical backend code.
 
 **Setup**
-- [ ] `.mocharc.json` with spec path `tests/**/*.test.js`
-- [ ] Scripts: `"test": "mocha"`, `"coverage": "nyc --reporter=lcov --reporter=text mocha"`
-- [ ] Use Sinon to stub repositories and models. Tests must NOT need a real DB.
+- [x] `.mocharc.json` with spec path `tests/**/*.test.js`
+- [x] Scripts: `"test": "mocha"`, `"coverage": "nyc --reporter=lcov --reporter=text mocha"`
+- [x] Use Sinon to stub repositories and models. Tests must NOT need a real DB.
 
 **Test cases to write**
 
@@ -690,7 +690,7 @@ sonar.host.url=http://localhost:9000
 | 2 | Backend foundation | [x] |
 | 3 | Auth backend | [x] |
 | 4 | Notes CRUD backend | [x] |
-| 5 | Backend tests | [ ] |
+| 5 | Backend tests | [x] |
 | 6 | Frontend auth | [ ] |
 | 7 | Dashboard and editor | [ ] |
 | 8 | Profile | [ ] |
