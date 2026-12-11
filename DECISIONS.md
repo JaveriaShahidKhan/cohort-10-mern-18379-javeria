@@ -147,3 +147,11 @@ a note is opened and the dashboard stays at ~331 kB.
 `PUT /notes/:id` accepts `title`, `content`, or both, and the service builds the
 patch from the keys that are present. The editor sends both, but the API stays
 honest about partial updates (and the route rejects an empty body with 400).
+
+## D-018 - One layout route guards the signed-in pages
+
+`ProtectedLayout` renders `ProtectedRoute` once and then the navbar plus an
+`<Outlet />`, so `/`, `/profile`, `/notes/new` and `/notes/:id` are all guarded by
+the same check instead of four copies of a wrapper. Auth pages (`/login`,
+`/signup`) sit outside it, which is also why the navbar never flashes for a
+signed-out visitor.
