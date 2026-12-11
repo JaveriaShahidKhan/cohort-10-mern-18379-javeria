@@ -290,30 +290,30 @@ Base URL: `/api`
 **Goal:** Server runs, DB connects, every request is logged, errors are handled globally.
 
 **Tasks**
-- [ ] `config/env.js`: load and export env values, crash early if a required value is missing
-- [ ] `config/logger.js`: Pino logger
+- [x] `config/env.js`: load and export env values, crash early if a required value is missing
+- [x] `config/logger.js`: Pino logger
   - pretty output in development, JSON in production
   - log level from `LOG_LEVEL`
   - redact sensitive fields: `req.headers.authorization`, `password`, `token`
-- [ ] `config/db.js`: Sequelize connection, log success or failure with Pino
-- [ ] `models/user.model.js` and `models/note.model.js` (as per Section 5)
-- [ ] `models/index.js`: set relations (`User.hasMany(Note)`, `Note.belongsTo(User)`) and export
-- [ ] `utils/AppError.js`: custom error class with `message`, `statusCode`, `isOperational`
-- [ ] `utils/asyncHandler.js`: wrapper that passes async errors to `next`
-- [ ] `app.js`:
+- [x] `config/db.js`: Sequelize connection, log success or failure with Pino
+- [x] `models/user.model.js` and `models/note.model.js` (as per Section 5)
+- [x] `models/index.js`: set relations (`User.hasMany(Note)`, `Note.belongsTo(User)`) and export
+- [x] `utils/AppError.js`: custom error class with `message`, `statusCode`, `isOperational`
+- [x] `utils/asyncHandler.js`: wrapper that passes async errors to `next`
+- [x] `app.js`:
   - helmet, cors (allow `CLIENT_URL`), `express.json()`
   - `pino-http` for request and response logging (method, url, status code, response time)
   - mount routes under `/api`
   - 404 handler, then global error handler (always last)
-- [ ] `middleware/notFound.middleware.js`: create an `AppError` 404 for unknown routes
-- [ ] `middleware/error.middleware.js`:
+- [x] `middleware/notFound.middleware.js`: create an `AppError` 404 for unknown routes
+- [x] `middleware/error.middleware.js`:
   - log the error with Pino (include stack in logs only)
   - Sequelize validation and unique errors -> map to 400/409
   - JWT errors -> 401
   - return `{ success: false, message }`
   - hide stack trace and internal messages in production
-- [ ] `server.js`: connect DB, `sequelize.sync()` in dev, start server; handle `unhandledRejection` and `uncaughtException` (log, then exit safely)
-- [ ] `GET /api/health` returns `{ success: true, message: "OK" }`
+- [x] `server.js`: connect DB, `sequelize.sync()` in dev, start server; handle `unhandledRejection` and `uncaughtException` (log, then exit safely)
+- [x] `GET /api/health` returns `{ success: true, message: "OK" }`
 
 **Reference: logger idea**
 ```js
@@ -687,7 +687,7 @@ sonar.host.url=http://localhost:9000
 | Phase | Name | Status |
 |---|---|---|
 | 1 | Setup and Git | [x] |
-| 2 | Backend foundation | [ ] |
+| 2 | Backend foundation | [x] |
 | 3 | Auth backend | [ ] |
 | 4 | Notes CRUD backend | [ ] |
 | 5 | Backend tests | [ ] |

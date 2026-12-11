@@ -51,3 +51,32 @@ for the React/JSX pipeline (no Babel config, same Vite plugin, jsdom
 environment). Phases before phase 9 only need a working `npm test`, so Vitest is
 used until phase 9, where switching to Jest is a decision to take deliberately
 rather than a hidden default.
+
+## D-006 - Sequelize `sync()` instead of SQL migrations
+
+The roadmap asks for `sequelize.sync()` in development and a schema section rather
+than migration files. Models are therefore the single source of truth and the API
+syncs on boot when `DB_SYNC` is true (set in Compose as well, since the assignment
+has no migration step). `db/init` SQL is not used - two sources of schema truth
+would drift apart.
+
+## D-007 - Password hash never leaves the model
+
+`User.prototype.toJSON` deletes `passwordHash`, so a controller that returns a
+user model cannot leak the hash by accident. Services that need the hash compare
+it on the instance instead of serialising it.
+
+## D-008 - Tests never need a database
+
+`tests/setup.js` provides the environment the API validates at require time and
+Mocha loads it before every spec, while repositories are stubbed with Sinon. That
+keeps unit tests fast and lets them run in CI without MySQL.
+
+## D-009 - Compose project and containers are namespaced `notes-javeria`
+
+Compose identifies a project by name, and the sibling assignment copy on this host
+(`cohort-10-mern-18272-muhammad`) already uses the project name `notes-app`. With
+the same name here, `docker compose up` matched *its* `db` and `backend` services
+and recreated its containers with this repo's images. The project is therefore
+`notes-javeria` with containers `notes-javeria-{db,backend,frontend}`, and the
+`docker compose` command in this checkout never touches another project's stack.
