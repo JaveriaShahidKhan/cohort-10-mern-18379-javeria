@@ -80,3 +80,18 @@ the same name here, `docker compose up` matched *its* `db` and `backend` service
 and recreated its containers with this repo's images. The project is therefore
 `notes-javeria` with containers `notes-javeria-{db,backend,frontend}`, and the
 `docker compose` command in this checkout never touches another project's stack.
+
+## D-010 - Signup returns the user, not a token
+
+Roadmap §6 documents `POST /auth/signup` returning `{ user }` and `POST /auth/login`
+returning `{ token, user }`, so signup does not mint a session. The signup page
+calls login straight after a successful registration and then lands on the
+dashboard, which keeps the documented response shape and still gives the "redirect
+to / after signup" behaviour the roadmap asks for in phase 6.
+
+## D-011 - Login answers the same message for both failure modes
+
+An unknown email and a wrong password both return `401 Invalid email or password`,
+and the attempt is logged at `warn` with the email and the reason - never the
+password. The JWT carries only `{ id }`; the user is reloaded on every protected
+request so a deleted account cannot keep using its token.
