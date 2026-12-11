@@ -129,3 +129,21 @@ own: `AuthContext` calls `GET /auth/me` before rendering a protected page, and a
 `401` from any request clears the session and fires an `auth:logout` event that the
 context listens for. Login and signup 401s are excluded, because there a 401 means
 "wrong password", not "dead session".
+
+## D-016 - The editor is TipTap, not react-quill
+
+`roadmap.md` allows "react-quill (or TipTap)". react-quill 2.0 relies on
+`ReactDOM.findDOMNode`, which React 19 removed, so it cannot run on this stack.
+TipTap (ProseMirror) is used instead: `@tiptap/react` + `starter-kit` +
+`underline` + `link`. The toolbar offers exactly what the roadmap lists (bold,
+italic, underline, headings, bullet and numbered lists, link) and the server-side
+allow-list in `note.service` still decides what a note may contain.
+
+The editor route is lazy-loaded, so the 409 kB TipTap chunk is only downloaded when
+a note is opened and the dashboard stays at ~331 kB.
+
+## D-017 - Updates show only the fields that were sent
+
+`PUT /notes/:id` accepts `title`, `content`, or both, and the service builds the
+patch from the keys that are present. The editor sends both, but the API stays
+honest about partial updates (and the route rejects an empty body with 400).
