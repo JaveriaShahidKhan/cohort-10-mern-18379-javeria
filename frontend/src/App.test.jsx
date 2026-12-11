@@ -3,12 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "./App.jsx";
 
 beforeEach(() => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(() =>
-      Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, message: "OK" }) }),
-    ),
-  );
+  localStorage.clear();
+  window.history.pushState({}, "", "/");
 });
 
 afterEach(() => {
@@ -16,10 +12,24 @@ afterEach(() => {
 });
 
 describe("App", () => {
-  test("renders the project title and the API health it fetched", async () => {
+  test("sends a signed-out visitor from / to the login page", async () => {
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: "Notes App" })).toBeInTheDocument();
-    expect(await screen.findByText("OK")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/login");
+  });
+
+  test("renders the signup form at /signup", async () => {
+    window.history.pushState({}, "", "/signup");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Create your account" })).toBeInTheDocument();
+  });
+
+  test("shows the not-found page for an unknown route", async () => {
+    window.history.pushState({}, "", "/does-not-exist");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
   });
 });
