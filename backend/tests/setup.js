@@ -9,3 +9,4 @@ process.env.DB_NAME = process.env.DB_NAME || "notes_app_test";
 process.env.DB_USER = process.env.DB_USER || "test";
 process.env.DB_PASSWORD = process.env.DB_PASSWORD || "test";
 process.env.CLIENT_URL = process.env.CLIENT_URL || "http://169.58.108.61:9200";
+process.env.JWT_SECRET = process.env.JWT_SECRET || "test-secret-at-least-32-characters-long";

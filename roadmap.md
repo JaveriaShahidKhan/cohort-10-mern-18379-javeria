@@ -358,21 +358,21 @@ module.exports = (err, req, res, next) => {
 **Goal:** Secure signup and login.
 
 **Tasks**
-- [ ] `user.repository.js`: `findByEmail`, `findById`, `create`
-- [ ] `auth.service.js`:
+- [x] `user.repository.js`: `findByEmail`, `findById`, `create`
+- [x] `auth.service.js`:
   - `signup`: check duplicate email (409), hash password with bcrypt, create user
   - `login`: find user, compare password, same error message for wrong email or wrong password (401, "Invalid email or password")
   - generate JWT with `id` in payload and expiry from env
-- [ ] `auth.controller.js`: thin controllers that call services
-- [ ] `validate.middleware.js` + validation rules for signup and login
-- [ ] `auth.routes.js`: `POST /signup`, `POST /login`, `GET /me`
-- [ ] `auth.middleware.js` (`protect`):
+- [x] `auth.controller.js`: thin controllers that call services
+- [x] `validate.middleware.js` + validation rules for signup and login
+- [x] `auth.routes.js`: `POST /signup`, `POST /login`, `GET /me`
+- [x] `auth.middleware.js` (`protect`):
   - read `Authorization: Bearer <token>`
   - verify token, load user, attach to `req.user`
   - 401 if missing, invalid, or expired
-- [ ] Never return `password_hash` in any response (use `toJSON` override or select only safe fields)
-- [ ] Add rate limiting on `/auth/login` and `/auth/signup`
-- [ ] Log user activities (use `info` level): signup success, login success, login failed (do not log the password)
+- [x] Never return `password_hash` in any response (use `toJSON` override or select only safe fields)
+- [x] Add rate limiting on `/auth/login` and `/auth/signup`
+- [x] Log user activities (use `info` level): signup success, login success, login failed (do not log the password)
 
 **Done when:**
 - Signup and login work in Postman
@@ -688,7 +688,7 @@ sonar.host.url=http://localhost:9000
 |---|---|---|
 | 1 | Setup and Git | [x] |
 | 2 | Backend foundation | [x] |
-| 3 | Auth backend | [ ] |
+| 3 | Auth backend | [x] |
 | 4 | Notes CRUD backend | [ ] |
 | 5 | Backend tests | [ ] |
 | 6 | Frontend auth | [ ] |

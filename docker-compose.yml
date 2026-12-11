@@ -55,6 +55,9 @@ services:
       DB_PUBLIC_KEY_RETRIEVAL: ${DB_PUBLIC_KEY_RETRIEVAL:-true}
       # The assignment has no migration step: Sequelize syncs the models on boot.
       DB_SYNC: "true"
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-32-characters}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Browser origin allowed by CORS - the host address, never localhost.
       CLIENT_URL: ${CLIENT_URL:-http://169.58.108.61:9200}
