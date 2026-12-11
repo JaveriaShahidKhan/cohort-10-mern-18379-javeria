@@ -454,18 +454,18 @@ module.exports = (err, req, res, next) => {
 **Goal:** Users can sign up and log in from the UI.
 
 **Tasks**
-- [ ] Install: `react-router-dom axios react-quill` (and a CSS choice: plain CSS or Tailwind)
-- [ ] `api/axiosInstance.js`: base URL from `VITE_API_URL`; request interceptor adds `Authorization: Bearer <token>`; response interceptor logs the user out on 401
-- [ ] `context/AuthContext.jsx`: `user`, `token`, `login`, `signup`, `logout`, `loading`; save token in localStorage; on app load call `/auth/me` to restore the session
-- [ ] `components/ProtectedRoute.jsx`: redirect to `/login` if not logged in
-- [ ] `pages/Signup.jsx` and `pages/Login.jsx`:
+- [x] Install: `react-router-dom axios react-quill` (and a CSS choice: plain CSS or Tailwind)
+- [x] `api/axiosInstance.js`: base URL from `VITE_API_URL`; request interceptor adds `Authorization: Bearer <token>`; response interceptor logs the user out on 401
+- [x] `context/AuthContext.jsx`: `user`, `token`, `login`, `signup`, `logout`, `loading`; save token in localStorage; on app load call `/auth/me` to restore the session
+- [x] `components/ProtectedRoute.jsx`: redirect to `/login` if not logged in
+- [x] `pages/Signup.jsx` and `pages/Login.jsx`:
   - controlled forms
   - client-side validation (same rules as backend)
   - show server error messages
   - disable the button while loading
   - redirect to `/` (dashboard) after success
-- [ ] Routes in `App.jsx`: `/login`, `/signup`, `/` (protected), `/notes/new`, `/notes/:id`, `/profile`, `*` (NotFound)
-- [ ] Basic responsive layout (works on mobile and desktop)
+- [x] Routes in `App.jsx`: `/login`, `/signup`, `/` (protected), `/notes/new`, `/notes/:id`, `/profile`, `*` (NotFound)
+- [x] Basic responsive layout (works on mobile and desktop)
 
 **Done when:** signup, login, and redirect work; opening `/` without login sends you to `/login`; refreshing the page keeps you logged in.
 
@@ -691,7 +691,7 @@ sonar.host.url=http://localhost:9000
 | 3 | Auth backend | [x] |
 | 4 | Notes CRUD backend | [x] |
 | 5 | Backend tests | [x] |
-| 6 | Frontend auth | [ ] |
+| 6 | Frontend auth | [x] |
 | 7 | Dashboard and editor | [ ] |
 | 8 | Profile | [ ] |
 | 9 | Frontend tests | [ ] |

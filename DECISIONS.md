@@ -120,3 +120,12 @@ is exercised with curl for that, phase by phase. `tests/helpers/mocks.js` suppli
 `req`/`res` doubles, and `validate.middleware` is tested through a miniature
 Express app with the real error handler so a validation failure is asserted as a
 `400` body, not just as a thrown error.
+
+## D-015 - The session lives in localStorage, validated on load
+
+The token and a cached copy of the user sit in `localStorage` under `notes.token` /
+`notes.user` so a refresh keeps the session. A stored token is never trusted on its
+own: `AuthContext` calls `GET /auth/me` before rendering a protected page, and any
+`401` from any request clears the session and fires an `auth:logout` event that the
+context listens for. Login and signup 401s are excluded, because there a 401 means
+"wrong password", not "dead session".
