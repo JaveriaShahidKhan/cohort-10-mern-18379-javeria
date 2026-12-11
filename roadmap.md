@@ -508,9 +508,9 @@ module.exports = (err, req, res, next) => {
 **Branch:** `feature/profile`
 
 **Tasks**
-- [ ] `pages/Profile.jsx`: show name, email, and joined date
-- [ ] Logout button: clears token and user, redirects to `/login`
-- [ ] `components/Navbar.jsx`: links to Dashboard and Profile, plus Logout
+- [x] `pages/Profile.jsx`: show name, email, and joined date
+- [x] Logout button: clears token and user, redirects to `/login`
+- [x] `components/Navbar.jsx`: links to Dashboard and Profile, plus Logout
 
 **Done when:** profile shows correct data and logout works from both the navbar and the profile page.
 
@@ -693,7 +693,7 @@ sonar.host.url=http://localhost:9000
 | 5 | Backend tests | [x] |
 | 6 | Frontend auth | [x] |
 | 7 | Dashboard and editor | [x] |
-| 8 | Profile | [ ] |
+| 8 | Profile | [x] |
 | 9 | Frontend tests | [ ] |
 | 10 | SonarQube | [ ] |
 | 11 | Optional extras | [ ] |
