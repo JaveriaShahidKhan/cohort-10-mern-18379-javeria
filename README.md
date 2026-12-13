@@ -6,11 +6,22 @@ React + Vite, MySQL).
 
 - **Backend** - Node 22 + Express 5, layered `route -> controller -> service -> repository -> model`
 - **Database** - MySQL 8.4 through Sequelize
-- **Frontend** - React 19 + Vite, served by nginx (phase 6)
+- **Frontend** - React 19 + Vite + TipTap, served by nginx on host port **9200**
 
 The work is delivered as one stacked pull request per roadmap phase: see
 `roadmap.md` for the phase list and `DECISIONS.md` for the choices taken along
 the way.
+
+## Status
+
+Delivered as a stack of eight pull requests, one per roadmap phase: setup, backend
+foundation, auth, notes CRUD, backend tests, frontend auth, dashboard + editor, and
+this profile/navbar phase. Signup, login, logout, create/edit/delete notes with a
+rich text editor, search and per-user privacy all work end to end.
+
+Still open in `roadmap.md` (not part of this stack): phase 9 (frontend tests with
+Jest), phase 10 (SonarQube), phase 11 (optional extras) and phase 12 (release).
+Frontend testing today is a Vitest smoke suite (see `DECISIONS.md`, D-005).
 
 ## Architecture
 
@@ -29,8 +40,8 @@ directly from outside the host.
 
 ```bash
 cp .env.example .env             # optional: override ports and credentials
-docker compose up -d --build     # db + api
-docker compose ps                # both healthy
+docker compose up -d --build     # db + api + ui
+docker compose ps                # all three healthy
 curl -s http://169.58.108.61:9100/api/health
 ```
 
@@ -46,7 +57,7 @@ npm --prefix frontend install && npm --prefix frontend run dev  # UI on :5173
 
 - `backend` -> `9100:5000` (Express) - `notes-javeria-backend`
 - `db` -> `9300:3306` (MySQL 8.4) - `notes-javeria-db`
-- `frontend` -> `9200:80` (nginx, React build) - `notes-javeria-frontend`, phase 6
+- `frontend` -> `9200:80` (nginx, React build) - `notes-javeria-frontend`
 
 The Compose project is `notes-javeria`. The `javeria` suffix is deliberate: the
 sibling assignment copy on this host already owns the project name `notes-app`
@@ -115,7 +126,14 @@ backend/
   tests/                  Mocha + Chai + Sinon + Supertest, no real database needed
                           (services, controllers, repositories, middleware, utils)
   Dockerfile              node:22-slim, npm ci --omit=dev, non-root
-frontend/                 React + Vite UI (placeholder until phase 6)
+frontend/
+  src/api/                axios instance (token, 401 handling) + auth/notes clients
+  src/context/            AuthContext: session, login, signup, logout
+  src/components/         Navbar, ProtectedLayout/Route, NoteCard, NoteEditor, ConfirmDialog, Loader, Alert
+  src/pages/              Login, Signup, Dashboard, NoteEditorPage, Profile, NotFound
+  src/utils/              stripHtml (previews), formatDate
+  nginx.conf              SPA fallback + /api proxy
+  Dockerfile              Vite build -> nginx:1.29-alpine
 ```
 
 ## Checks
