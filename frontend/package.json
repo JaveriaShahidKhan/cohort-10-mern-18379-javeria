@@ -12,6 +12,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tiptap/extension-link": "^3.35.2",
+    "@tiptap/extension-underline": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "axios": "^1.22.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
