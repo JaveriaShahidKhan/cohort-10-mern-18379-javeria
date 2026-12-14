@@ -26,6 +26,14 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Create your account" })).toBeInTheDocument();
   });
 
+  test("renders the forgot password form at /forgot-password", async () => {
+    window.history.pushState({}, "", "/forgot-password");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Reset your password" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send reset link" })).toBeInTheDocument();
+  });
+
   test("shows the not-found page for an unknown route", async () => {
     window.history.pushState({}, "", "/does-not-exist");
     render(<App />);

@@ -72,6 +72,10 @@ export default function Login() {
             disabled={submitting}
           />
 
+          <p className="muted auth__forgot">
+            <Link to="/forgot-password">Forgot password?</Link>
+          </p>
+
           <Alert>{error}</Alert>
 
           <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>

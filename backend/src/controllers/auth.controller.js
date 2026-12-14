@@ -29,4 +29,22 @@ const me = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { user } });
 });
 
-module.exports = { signup, login, me };
+const forgotPassword = asyncHandler(async (req, res) => {
+  await authService.requestPasswordReset({ email: req.body.email });
+
+  logger.info("password reset requested");
+  // Same answer whether or not the address has an account.
+  res.json({
+    success: true,
+    message: "If an account exists for that email, a reset link is on its way.",
+  });
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+  const user = await authService.resetPassword({ token: req.body.token, password: req.body.password });
+
+  logger.info({ userId: user.id }, "password reset completed");
+  res.json({ success: true, message: "Your password has been updated. You can sign in now." });
+});
+
+module.exports = { signup, login, me, forgotPassword, resetPassword };
