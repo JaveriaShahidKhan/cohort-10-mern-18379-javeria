@@ -8,7 +8,7 @@ const noteRepository = require("../../src/repositories/note.repository");
 describe("note.repository", () => {
   afterEach(() => sinon.restore());
 
-  it("findAllByUser always filters by user_id and sorts by newest update", async () => {
+  it("findAllByUser always filters by user_id and sorts pinned first, then newest update", async () => {
     const findAll = sinon.stub(Note, "findAll").resolves([]);
 
     await noteRepository.findAllByUser(5);
@@ -16,7 +16,7 @@ describe("note.repository", () => {
     const options = findAll.firstCall.args[0];
     expect(options.where.userId).to.equal(5);
     expect(options.where.userId).to.be.a("number");
-    expect(options.order).to.deep.equal([["updatedAt", "DESC"]]);
+    expect(options.order).to.deep.equal([["pinned", "DESC"], ["updatedAt", "DESC"], ["id", "DESC"]]);
   });
 
   it("findAllByUser searches title and content when a term is given", async () => {
@@ -57,5 +57,15 @@ describe("note.repository", () => {
 
     expect(note.update.calledWith({ title: "new" })).to.equal(true);
     expect(note.destroy.calledOnce).to.equal(true);
+  });
+
+  it("setPinned writes pinned silently so updated_at is untouched", async () => {
+    const note = { id: 4, pinned: false, update: sinon.stub().resolves({ id: 4, pinned: true }) };
+
+    const result = await noteRepository.setPinned(note, true);
+
+    expect(note.update.firstCall.args[0]).to.deep.equal({ pinned: true });
+    expect(note.update.firstCall.args[1]).to.deep.equal({ silent: true });
+    expect(result.pinned).to.equal(true);
   });
 });

@@ -11,7 +11,12 @@ function findAllByUser(userId, search) {
     where[Op.or] = [{ title: like }, { content: like }];
   }
 
-  return Note.findAll({ where, order: [["updatedAt", "DESC"]] });
+  // Pinned notes float to the top, then the most recently updated. updated_at has
+  // second precision, so id breaks ties and keeps the order stable.
+  return Note.findAll({
+    where,
+    order: [["pinned", "DESC"], ["updatedAt", "DESC"], ["id", "DESC"]],
+  });
 }
 
 function findOneByUser(id, userId) {
@@ -26,8 +31,14 @@ function update(note, values) {
   return note.update(values);
 }
 
+// silent: true keeps updated_at untouched - pinning is not an edit of the note,
+// so it must not jump the note to the top of its group.
+function setPinned(note, pinned) {
+  return note.update({ pinned }, { silent: true });
+}
+
 function remove(note) {
   return note.destroy();
 }
 
-module.exports = { findAllByUser, findOneByUser, create, update, remove };
+module.exports = { findAllByUser, findOneByUser, create, update, setPinned, remove };
