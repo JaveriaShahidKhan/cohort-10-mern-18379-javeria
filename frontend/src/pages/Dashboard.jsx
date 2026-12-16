@@ -7,7 +7,10 @@ import NoteCard from "../components/NoteCard";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
 import { deleteNote, getNotes, setNotePinned } from "../api/notes.api";
+import { getFirstName, getGreeting } from "../utils/greeting";
 import sortNotes from "../utils/sortNotes";
+
+const TAGLINE = "Here's what's on your mind today.";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -98,8 +101,10 @@ export default function Dashboard() {
     <main className="page">
       <header className="page__header">
         <div>
-          <h1>Your notes</h1>
-          <p className="muted">Signed in as {user?.email}</p>
+          <h1>
+            {getGreeting()}, {getFirstName(user)}!
+          </h1>
+          <p className="muted">{TAGLINE}</p>
         </div>
         <Link className="btn btn--primary" to="/notes/new">
           New note
