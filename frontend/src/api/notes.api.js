@@ -29,3 +29,8 @@ export async function setNotePinned(id, pinned) {
   const response = await api.patch(`/notes/${id}/pin`, { pinned });
   return response.data.data.note;
 }
+
+export async function getNotesStats() {
+  const response = await api.get("/notes/stats");
+  return response.data.data.stats;
+}

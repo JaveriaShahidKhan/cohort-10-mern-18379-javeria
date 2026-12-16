@@ -23,6 +23,20 @@ function findOneByUser(id, userId) {
   return Note.findOne({ where: { id, userId } });
 }
 
+// Counts for the dashboard stat cards, always scoped to one user. "This week"
+// is a rolling window: notes created in the last 7 days.
+async function countByUser(userId) {
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  const [total, pinned, thisWeek] = await Promise.all([
+    Note.count({ where: { userId } }),
+    Note.count({ where: { userId, pinned: true } }),
+    Note.count({ where: { userId, createdAt: { [Op.gte]: since } } }),
+  ]);
+
+  return { total, pinned, thisWeek };
+}
+
 function create({ userId, title, content }) {
   return Note.create({ userId, title, content });
 }
@@ -41,4 +55,4 @@ function remove(note) {
   return note.destroy();
 }
 
-module.exports = { findAllByUser, findOneByUser, create, update, setPinned, remove };
+module.exports = { findAllByUser, findOneByUser, countByUser, create, update, setPinned, remove };

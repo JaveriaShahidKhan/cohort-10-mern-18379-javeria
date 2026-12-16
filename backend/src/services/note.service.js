@@ -57,4 +57,8 @@ async function setPinned(userId, id, pinned) {
   return noteRepository.setPinned(note, pinned);
 }
 
-module.exports = { list, getOne, create, update, remove, setPinned, sanitizeContent };
+function getStats(userId) {
+  return noteRepository.countByUser(userId);
+}
+
+module.exports = { list, getOne, getStats, create, update, remove, setPinned, sanitizeContent };

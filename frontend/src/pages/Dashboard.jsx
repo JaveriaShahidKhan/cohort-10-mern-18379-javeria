@@ -6,11 +6,16 @@ import Loader from "../components/Loader";
 import NoteCard from "../components/NoteCard";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
-import { deleteNote, getNotes, setNotePinned } from "../api/notes.api";
+import { deleteNote, getNotes, getNotesStats, setNotePinned } from "../api/notes.api";
 import { getFirstName, getGreeting } from "../utils/greeting";
 import sortNotes from "../utils/sortNotes";
 
 const TAGLINE = "Here's what's on your mind today.";
+const STAT_CARDS = [
+  { key: "total", label: "Total Notes" },
+  { key: "pinned", label: "Pinned" },
+  { key: "thisWeek", label: "This Week" },
+];
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -25,6 +30,7 @@ export default function Dashboard() {
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [pinningId, setPinningId] = useState(null);
+  const [stats, setStats] = useState(null);
 
   // Clear the flash message from history so a refresh does not show it again.
   useEffect(() => {
@@ -60,6 +66,20 @@ export default function Dashboard() {
     };
   }, [search, loadNotes]);
 
+  // Stats come from their own endpoint (the note list is search-filtered), so
+  // they are loaded on mount and refreshed after a delete or pin toggle.
+  const loadStats = useCallback(async () => {
+    try {
+      setStats(await getNotesStats());
+    } catch {
+      setStats(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStats();
+  }, [loadStats]);
+
   const isEmpty = useMemo(() => !loading && notes.length === 0, [loading, notes]);
 
   function requestDelete(note) {
@@ -74,6 +94,7 @@ export default function Dashboard() {
         sortNotes(current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))),
       );
       setError("");
+      loadStats();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {
@@ -90,6 +111,7 @@ export default function Dashboard() {
       setNotes((current) => current.filter((note) => note.id !== pendingDelete.id));
       setFlash("Note deleted");
       setPendingDelete(null);
+      loadStats();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {
@@ -110,6 +132,15 @@ export default function Dashboard() {
           New note
         </Link>
       </header>
+
+      <section className="stats-grid" aria-label="Note statistics">
+        {STAT_CARDS.map(({ key, label }) => (
+          <article className="stat-card" key={key}>
+            <p className="stat-card__label">{label}</p>
+            <p className="stat-card__value">{stats ? stats[key] : "–"}</p>
+          </article>
+        ))}
+      </section>
 
       <div className="toolbar-search">
         <input

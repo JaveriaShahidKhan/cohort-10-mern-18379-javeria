@@ -68,4 +68,26 @@ describe("note.repository", () => {
     expect(note.update.firstCall.args[1]).to.deep.equal({ silent: true });
     expect(result.pinned).to.equal(true);
   });
+
+  it("countByUser returns total, pinned and this-week counts scoped to the user", async () => {
+    const count = sinon.stub(Note, "count");
+    count.onCall(0).resolves(6);
+    count.onCall(1).resolves(2);
+    count.onCall(2).resolves(3);
+
+    const result = await noteRepository.countByUser(7);
+
+    expect(result).to.deep.equal({ total: 6, pinned: 2, thisWeek: 3 });
+    expect(count.callCount).to.equal(3);
+    expect(count.getCall(0).args[0].where).to.deep.equal({ userId: 7 });
+    expect(count.getCall(1).args[0].where).to.deep.equal({ userId: 7, pinned: true });
+
+    const weekWhere = count.getCall(2).args[0].where;
+    expect(weekWhere.userId).to.equal(7);
+    const operator = Object.getOwnPropertySymbols(weekWhere.createdAt)[0];
+    const since = weekWhere.createdAt[operator];
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    expect(since).to.be.instanceOf(Date);
+    expect(Date.now() - since.getTime()).to.be.within(weekMs - 5000, weekMs + 5000);
+  });
 });

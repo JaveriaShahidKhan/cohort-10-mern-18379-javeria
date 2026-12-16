@@ -44,4 +44,9 @@ const pin = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { note } });
 });
 
-module.exports = { list, getOne, create, update, remove, pin };
+const stats = asyncHandler(async (req, res) => {
+  const counts = await noteService.getStats(req.user.id);
+  res.json({ success: true, data: { stats: counts } });
+});
+
+module.exports = { list, getOne, stats, create, update, remove, pin };

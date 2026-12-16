@@ -175,4 +175,13 @@ describe("note.service", () => {
       expect(setPinned.called).to.equal(false);
     }
   });
+
+  it("getStats asks the repository for the user's counts", async () => {
+    const countByUser = sinon.stub(noteRepository, "countByUser").resolves({ total: 4, pinned: 1, thisWeek: 2 });
+
+    const result = await noteService.getStats(12);
+
+    expect(countByUser.calledWith(12)).to.equal(true);
+    expect(result).to.deep.equal({ total: 4, pinned: 1, thisWeek: 2 });
+  });
 });

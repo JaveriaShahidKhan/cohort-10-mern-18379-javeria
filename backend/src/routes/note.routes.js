@@ -57,7 +57,10 @@ const pinRules = [
     .toBoolean(),
 ];
 
+// "/stats" must be declared before "/:id", otherwise Express matches "stats"
+// as an id and the id validation rejects it.
 router.get("/", validate(searchRules), noteController.list);
+router.get("/stats", noteController.stats);
 router.get("/:id", validate(idRule), noteController.getOne);
 router.post("/", validate(createRules), noteController.create);
 router.put("/:id", validate(updateRules), noteController.update);
