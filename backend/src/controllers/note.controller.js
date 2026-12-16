@@ -34,4 +34,14 @@ const remove = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { id: note.id } });
 });
 
-module.exports = { list, getOne, create, update, remove };
+const pin = asyncHandler(async (req, res) => {
+  const note = await noteService.setPinned(req.user.id, Number(req.params.id), req.body.pinned);
+
+  logger.info(
+    { userId: req.user.id, noteId: note.id, pinned: note.pinned },
+    note.pinned ? "note pinned" : "note unpinned",
+  );
+  res.json({ success: true, data: { note } });
+});
+
+module.exports = { list, getOne, create, update, remove, pin };

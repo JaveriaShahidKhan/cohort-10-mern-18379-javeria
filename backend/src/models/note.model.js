@@ -21,6 +21,11 @@ module.exports = (sequelize) => {
         type: DataTypes.TEXT("long"),
         allowNull: true,
       },
+      pinned: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
     },
     {
       tableName: "notes",

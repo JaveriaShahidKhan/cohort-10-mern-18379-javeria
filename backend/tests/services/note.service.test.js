@@ -140,4 +140,39 @@ describe("note.service", () => {
       expect(error.statusCode).to.equal(404);
     }
   });
+
+  it("pins an owned note through the repository", async () => {
+    const note = fakeNote();
+    sinon.stub(noteRepository, "findOneByUser").resolves(note);
+    const setPinned = sinon.stub(noteRepository, "setPinned").resolves({ ...note, pinned: true });
+
+    const result = await noteService.setPinned(1, 5, true);
+
+    expect(setPinned.calledWith(note, true)).to.equal(true);
+    expect(result.pinned).to.equal(true);
+  });
+
+  it("unpins an owned note", async () => {
+    const note = fakeNote({ pinned: true });
+    sinon.stub(noteRepository, "findOneByUser").resolves(note);
+    const setPinned = sinon.stub(noteRepository, "setPinned").resolves({ ...note, pinned: false });
+
+    const result = await noteService.setPinned(1, 5, false);
+
+    expect(setPinned.calledWith(note, false)).to.equal(true);
+    expect(result.pinned).to.equal(false);
+  });
+
+  it("throws 404 when pinning a note that belongs to someone else", async () => {
+    sinon.stub(noteRepository, "findOneByUser").resolves(null);
+    const setPinned = sinon.stub(noteRepository, "setPinned");
+
+    try {
+      await noteService.setPinned(1, 99, true);
+      expect.fail("should have thrown");
+    } catch (error) {
+      expect(error.statusCode).to.equal(404);
+      expect(setPinned.called).to.equal(false);
+    }
+  });
 });

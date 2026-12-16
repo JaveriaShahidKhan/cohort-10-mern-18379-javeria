@@ -50,4 +50,11 @@ async function remove(userId, id) {
   return note;
 }
 
-module.exports = { list, getOne, create, update, remove, sanitizeContent };
+// Ownership is checked the same way as every other note action: another user's
+// note is a 404, never a 403.
+async function setPinned(userId, id, pinned) {
+  const note = await getOne(userId, id);
+  return noteRepository.setPinned(note, pinned);
+}
+
+module.exports = { list, getOne, create, update, remove, setPinned, sanitizeContent };

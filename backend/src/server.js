@@ -1,6 +1,7 @@
 const env = require("./config/env");
 const logger = require("./config/logger");
 const { connectDatabase } = require("./config/db");
+const { ensureSchema } = require("./config/schema");
 // Requiring the model registry is what gives sequelize.sync() tables to create.
 const { sequelize } = require("./models");
 const app = require("./app");
@@ -10,6 +11,7 @@ async function start() {
 
   if (env.dbSync) {
     await sequelize.sync();
+    await ensureSchema();
     logger.info("database schema synced");
   }
 
