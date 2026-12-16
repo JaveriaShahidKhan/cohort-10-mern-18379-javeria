@@ -28,7 +28,7 @@ export default function NoteCard({ note, onDelete, deleting, onTogglePin, pinnin
         <h2 className="note-card__title">{note.title}</h2>
         <p className={`note-card__preview${isEmpty ? " note-card__preview--empty" : ""}`}>{preview}</p>
         <time className="note-card__meta" dateTime={note.updatedAt}>
-          Updated {formatDate(note.updatedAt)}
+          {note.category ? `${note.category} · ` : ""}Updated {formatDate(note.updatedAt)}
         </time>
       </Link>
 

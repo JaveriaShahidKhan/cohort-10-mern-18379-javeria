@@ -4,7 +4,10 @@ const asyncHandler = require("../utils/asyncHandler");
 const noteService = require("../services/note.service");
 
 const list = asyncHandler(async (req, res) => {
-  const notes = await noteService.list(req.user.id, { search: req.query.search });
+  const notes = await noteService.list(req.user.id, {
+    search: req.query.search,
+    category: req.query.category,
+  });
   res.json({ success: true, data: { notes } });
 });
 

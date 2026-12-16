@@ -24,7 +24,20 @@ describe("note.controller", () => {
 
     expect(res.statusCode).to.equal(200);
     expect(res.body).to.deep.equal({ success: true, data: { notes: [{ id: 1 }] } });
-    expect(list.calledWith(9, { search: "milk" })).to.equal(true);
+    expect(list.calledWith(9, { search: "milk", category: undefined })).to.equal(true);
+  });
+
+  it("list forwards the category filter alongside the search term", async () => {
+    const list = sinon.stub(noteService, "list").resolves([]);
+    const res = createResponse();
+
+    await run(
+      noteController.list,
+      createRequest({ user: { id: 9 }, query: { search: "milk", category: "Work" } }),
+      res,
+    );
+
+    expect(list.calledWith(9, { search: "milk", category: "Work" })).to.equal(true);
   });
 
   it("getOne converts the id to a number", async () => {

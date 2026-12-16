@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Dashboard from "./Dashboard";
 
@@ -69,6 +70,28 @@ describe("Dashboard", () => {
     expect(statValue("Pinned")).toBe("1");
     expect(statValue("This Week")).toBe("2");
     expect(getNotesStats).toHaveBeenCalledTimes(1);
+  });
+
+  test("renders the category chips with All selected by default", async () => {
+    renderDashboard();
+
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    for (const name of ["Personal", "Work", "Study", "Ideas"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+    }
+    await waitFor(() => expect(getNotes).toHaveBeenCalledWith("", ""));
+  });
+
+  test("clicking a category chip reloads the list filtered by that category", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await screen.findByText("Alpha note");
+    await user.click(screen.getByRole("button", { name: "Work" }));
+
+    await waitFor(() => expect(getNotes).toHaveBeenCalledWith("", "Work"));
+    expect(screen.getByRole("button", { name: "Work" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "false");
   });
 
   test("keeps the notes list when the stats request fails", async () => {

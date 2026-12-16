@@ -41,12 +41,39 @@ describe("note.repository", () => {
     expect(findOne.firstCall.args[0]).to.deep.equal({ where: { id: 1, userId: 5 } });
   });
 
-  it("create stores the owner and the fields", async () => {
+  it("create stores the owner, the fields and the category", async () => {
     const create = sinon.stub(Note, "create").resolves({ id: 2 });
 
-    await noteRepository.create({ userId: 5, title: "t", content: "<p>c</p>" });
+    await noteRepository.create({ userId: 5, title: "t", content: "<p>c</p>", category: "Work" });
 
-    expect(create.firstCall.args[0]).to.deep.equal({ userId: 5, title: "t", content: "<p>c</p>" });
+    expect(create.firstCall.args[0]).to.deep.equal({
+      userId: 5,
+      title: "t",
+      content: "<p>c</p>",
+      category: "Work",
+    });
+  });
+
+  it("findAllByUser adds the category to the same where clause as search", async () => {
+    const findAll = sinon.stub(Note, "findAll").resolves([]);
+
+    await noteRepository.findAllByUser(5, "milk", "Work");
+
+    const where = findAll.firstCall.args[0].where;
+    expect(where.userId).to.equal(5);
+    expect(where.category).to.equal("Work");
+    expect(where[Op.or]).to.deep.equal([
+      { title: { [Op.like]: "%milk%" } },
+      { content: { [Op.like]: "%milk%" } },
+    ]);
+  });
+
+  it("findAllByUser leaves category out when no filter is given", async () => {
+    const findAll = sinon.stub(Note, "findAll").resolves([]);
+
+    await noteRepository.findAllByUser(5, undefined, undefined);
+
+    expect(findAll.firstCall.args[0].where).to.deep.equal({ userId: 5 });
   });
 
   it("update and remove work on the instance they are given", async () => {

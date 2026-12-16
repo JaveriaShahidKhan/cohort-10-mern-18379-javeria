@@ -9,6 +9,7 @@ import { apiErrorMessage } from "../api/axiosInstance";
 import { deleteNote, getNotes, getNotesStats, setNotePinned } from "../api/notes.api";
 import { getFirstName, getGreeting } from "../utils/greeting";
 import sortNotes from "../utils/sortNotes";
+import { CATEGORIES } from "../constants/categories";
 
 const TAGLINE = "Here's what's on your mind today.";
 const STAT_CARDS = [
@@ -16,6 +17,7 @@ const STAT_CARDS = [
   { key: "pinned", label: "Pinned" },
   { key: "thisWeek", label: "This Week" },
 ];
+const CATEGORY_FILTERS = [{ label: "All", value: "" }, ...CATEGORIES.map((name) => ({ label: name, value: name }))];
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -24,6 +26,7 @@ export default function Dashboard() {
 
   const [notes, setNotes] = useState([]);
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState(location.state?.flash ?? "");
@@ -39,10 +42,10 @@ export default function Dashboard() {
   }, [location.pathname, location.state, navigate]);
 
   const loadNotes = useCallback(
-    async (term, { signal } = {}) => {
+    async (term, activeCategory, { signal } = {}) => {
       setLoading(true);
       try {
-        const list = await getNotes(term);
+        const list = await getNotes(term, activeCategory);
         if (signal?.cancelled) return;
         setNotes(sortNotes(list));
         setError("");
@@ -56,15 +59,16 @@ export default function Dashboard() {
     [],
   );
 
-  // Debounced search: one request ~300ms after typing stops.
+  // Debounced search: one request ~300ms after typing stops. Changing the
+  // category chip reloads immediately.
   useEffect(() => {
     const signal = { cancelled: false };
-    const timer = setTimeout(() => loadNotes(search.trim(), { signal }), search ? 300 : 0);
+    const timer = setTimeout(() => loadNotes(search.trim(), category, { signal }), search ? 300 : 0);
     return () => {
       signal.cancelled = true;
       clearTimeout(timer);
     };
-  }, [search, loadNotes]);
+  }, [search, category, loadNotes]);
 
   // Stats come from their own endpoint (the note list is search-filtered), so
   // they are loaded on mount and refreshed after a delete or pin toggle.
@@ -142,6 +146,20 @@ export default function Dashboard() {
         ))}
       </section>
 
+      <div className="filter-chips" role="group" aria-label="Filter by category">
+        {CATEGORY_FILTERS.map((filter) => (
+          <button
+            key={filter.label}
+            type="button"
+            className={`chip${category === filter.value ? " chip--active" : ""}`}
+            aria-pressed={category === filter.value}
+            onClick={() => setCategory(filter.value)}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
+
       <div className="toolbar-search">
         <input
           type="search"
@@ -159,11 +177,19 @@ export default function Dashboard() {
 
       {isEmpty && !error ? (
         <section className="card empty">
-          <h2>{search ? "No notes match that search" : "No notes yet"}</h2>
+          <h2>
+            {search
+              ? "No notes match that search"
+              : category
+                ? `No notes in ${category}`
+                : "No notes yet"}
+          </h2>
           <p className="muted">
             {search
               ? "Try a different word, or clear the search box."
-              : "Create your first note to get started."}
+              : category
+                ? "Pick another category, or create a note in this one."
+                : "Create your first note to get started."}
           </p>
           {!search ? (
             <Link className="btn btn--primary" to="/notes/new">

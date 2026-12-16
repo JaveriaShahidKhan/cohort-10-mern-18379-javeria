@@ -3,13 +3,16 @@
 const { Op } = require("sequelize");
 const { Note } = require("../models");
 
-function findAllByUser(userId, search) {
+function findAllByUser(userId, search, category) {
   const where = { userId };
 
   if (search) {
     const like = { [Op.like]: `%${search}%` };
     where[Op.or] = [{ title: like }, { content: like }];
   }
+
+  // Category is an extra AND condition, so search and category work together.
+  if (category) where.category = category;
 
   // Pinned notes float to the top, then the most recently updated. updated_at has
   // second precision, so id breaks ties and keeps the order stable.
@@ -37,8 +40,8 @@ async function countByUser(userId) {
   return { total, pinned, thisWeek };
 }
 
-function create({ userId, title, content }) {
-  return Note.create({ userId, title, content });
+function create({ userId, title, content, category }) {
+  return Note.create({ userId, title, content, category });
 }
 
 function update(note, values) {

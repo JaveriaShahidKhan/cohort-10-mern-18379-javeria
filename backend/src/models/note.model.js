@@ -26,6 +26,11 @@ module.exports = (sequelize) => {
         allowNull: false,
         defaultValue: false,
       },
+      category: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: "Personal",
+      },
     },
     {
       tableName: "notes",

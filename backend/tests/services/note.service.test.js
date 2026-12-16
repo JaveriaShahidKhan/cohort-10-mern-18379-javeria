@@ -41,7 +41,47 @@ describe("note.service", () => {
       userId: 1,
       title: "Hello",
       content: "<p>keep</p>",
+      category: "Personal",
     });
+  });
+
+  it("creates with an explicit category", async () => {
+    const create = sinon.stub(noteRepository, "create").resolves(fakeNote());
+
+    await noteService.create(1, { title: "Plan", content: "<p>x</p>", category: "Work" });
+
+    expect(create.firstCall.args[0].category).to.equal("Work");
+  });
+
+  it("rejects a category outside the allowed list with 400", async () => {
+    const create = sinon.stub(noteRepository, "create");
+
+    try {
+      await noteService.create(1, { title: "Plan", content: "", category: "Shopping" });
+      expect.fail("should have thrown");
+    } catch (error) {
+      expect(error.statusCode).to.equal(400);
+      expect(error.message).to.include("category must be one of");
+      expect(create.called).to.equal(false);
+    }
+  });
+
+  it("forwards search and category filters to the repository", async () => {
+    const findAll = sinon.stub(noteRepository, "findAllByUser").resolves([]);
+
+    await noteService.list(1, { search: "plan", category: "Work" });
+
+    expect(findAll.calledWith(1, "plan", "Work")).to.equal(true);
+  });
+
+  it("updates the category when it is sent", async () => {
+    const note = fakeNote({ category: "Personal" });
+    sinon.stub(noteRepository, "findOneByUser").resolves(note);
+    const update = sinon.stub(noteRepository, "update").resolves({ ...note, category: "Study" });
+
+    await noteService.update(1, 5, { category: "Study" });
+
+    expect(update.firstCall.args[1]).to.deep.equal({ category: "Study" });
   });
 
   it("keeps the allow-listed formatting tags", () => {
