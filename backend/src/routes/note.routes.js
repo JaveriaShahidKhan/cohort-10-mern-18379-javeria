@@ -46,10 +46,22 @@ const searchRules = [
   query("search").optional().isString().withMessage("search must be text").trim().isLength({ max: 200 }),
 ];
 
+const pinRules = [
+  ...idRule,
+  body("pinned")
+    .exists({ values: "null" })
+    .withMessage("pinned is required")
+    .bail()
+    .isBoolean()
+    .withMessage("pinned must be true or false")
+    .toBoolean(),
+];
+
 router.get("/", validate(searchRules), noteController.list);
 router.get("/:id", validate(idRule), noteController.getOne);
 router.post("/", validate(createRules), noteController.create);
 router.put("/:id", validate(updateRules), noteController.update);
+router.patch("/:id/pin", validate(pinRules), noteController.pin);
 router.delete("/:id", validate(idRule), noteController.remove);
 
 module.exports = router;

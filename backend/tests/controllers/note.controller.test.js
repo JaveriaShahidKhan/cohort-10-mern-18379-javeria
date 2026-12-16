@@ -86,4 +86,34 @@ describe("note.controller", () => {
 
     expect(error.statusCode).to.equal(404);
   });
+
+  it("pin answers 200 with the pinned note", async () => {
+    const setPinned = sinon.stub(noteService, "setPinned").resolves({ id: 5, pinned: true });
+    const res = createResponse();
+
+    const error = await run(
+      noteController.pin,
+      createRequest({ user: { id: 9 }, params: { id: "5" }, body: { pinned: true } }),
+      res,
+    );
+
+    expect(error).to.equal(undefined);
+    expect(res.statusCode).to.equal(200);
+    expect(res.body).to.deep.equal({ success: true, data: { note: { id: 5, pinned: true } } });
+    expect(setPinned.calledWith(9, 5, true)).to.equal(true);
+  });
+
+  it("pin forwards a 404 from the service", async () => {
+    const failure = Object.assign(new Error("Note not found"), { statusCode: 404 });
+    sinon.stub(noteService, "setPinned").rejects(failure);
+    const res = createResponse();
+
+    const error = await run(
+      noteController.pin,
+      createRequest({ user: { id: 9 }, params: { id: "5" }, body: { pinned: true } }),
+      res,
+    );
+
+    expect(error.statusCode).to.equal(404);
+  });
 });

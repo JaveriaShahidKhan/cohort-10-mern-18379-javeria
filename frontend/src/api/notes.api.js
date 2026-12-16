@@ -24,3 +24,8 @@ export async function deleteNote(id) {
   await api.delete(`/notes/${id}`);
   return id;
 }
+
+export async function setNotePinned(id, pinned) {
+  const response = await api.patch(`/notes/${id}/pin`, { pinned });
+  return response.data.data.note;
+}

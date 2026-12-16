@@ -155,3 +155,23 @@ honest about partial updates (and the route rejects an empty body with 400).
 the same check instead of four copies of a wrapper. Auth pages (`/login`,
 `/signup`) sit outside it, which is also why the navbar never flashes for a
 signed-out visitor.
+
+## D-019 - Pinned notes sort first, and pinning is not an edit
+
+`notes.pinned` is a `BOOLEAN NOT NULL DEFAULT false`. `GET /notes` (with or without
+`search`) orders by `pinned DESC, updated_at DESC, id DESC` (updated_at has second precision,
+so id breaks ties), so pinned notes float to the top
+of both the full list and search results; the dashboard applies the same comparator
+locally (`frontend/src/utils/sortNotes.js`) so a toggle re-sorts without a refetch.
+
+`PATCH /notes/:id/pin` takes `{ "pinned": true | false }` (validated as boolean) and
+returns the updated note; ownership goes through the same `findOneByUser` lookup as
+every other action, so another user's note is a 404. The repository writes the flag
+with `{ silent: true }` so `updated_at` is untouched - pinning is a view preference,
+not an edit, and must not reshuffle notes inside their group or rewrite the
+"Updated" label.
+
+Because `sequelize.sync()` never adds columns to an existing table, `ensureSchema()`
+(`backend/src/config/schema.js`) runs on boot after `sync()` and adds `pinned` with
+`queryInterface.addColumn` only when the column is missing. That upgrades an existing
+database without data loss and without `sync({ alter: true })`, which rebuilds tables.

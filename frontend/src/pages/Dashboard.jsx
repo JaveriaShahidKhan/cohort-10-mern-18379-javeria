@@ -6,7 +6,8 @@ import Loader from "../components/Loader";
 import NoteCard from "../components/NoteCard";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
-import { deleteNote, getNotes } from "../api/notes.api";
+import { deleteNote, getNotes, setNotePinned } from "../api/notes.api";
+import sortNotes from "../utils/sortNotes";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -20,6 +21,7 @@ export default function Dashboard() {
   const [flash, setFlash] = useState(location.state?.flash ?? "");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [pinningId, setPinningId] = useState(null);
 
   // Clear the flash message from history so a refresh does not show it again.
   useEffect(() => {
@@ -33,7 +35,7 @@ export default function Dashboard() {
       try {
         const list = await getNotes(term);
         if (signal?.cancelled) return;
-        setNotes(list);
+        setNotes(sortNotes(list));
         setError("");
       } catch (requestError) {
         if (signal?.cancelled) return;
@@ -59,6 +61,21 @@ export default function Dashboard() {
 
   function requestDelete(note) {
     setPendingDelete(note);
+  }
+
+  async function togglePin(note) {
+    setPinningId(note.id);
+    try {
+      const updated = await setNotePinned(note.id, !note.pinned);
+      setNotes((current) =>
+        sortNotes(current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))),
+      );
+      setError("");
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPinningId(null);
+    }
   }
 
   async function confirmDelete() {
@@ -128,6 +145,8 @@ export default function Dashboard() {
               note={note}
               onDelete={requestDelete}
               deleting={deleting && pendingDelete?.id === note.id}
+              onTogglePin={togglePin}
+              pinning={pinningId === note.id}
             />
           ))}
         </div>
