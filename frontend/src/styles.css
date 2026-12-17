@@ -710,9 +710,86 @@ small {
   font-size: 0.88rem;
 }
 
-.navbar__logout {
-  padding: 0.4rem 0.7rem;
-  font-size: 0.85rem;
+.avatar-menu {
+  position: relative;
+}
+
+.avatar-menu__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.avatar-menu__button:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface));
+}
+
+.avatar-menu__button[aria-expanded="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.avatar-menu__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.avatar-menu__dropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 11rem;
+  padding: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.18);
+}
+
+.avatar-menu__item {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  color: var(--fg);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.avatar-menu__item:hover,
+.avatar-menu__item:focus-visible {
+  background: var(--bg-soft);
+  text-decoration: none;
+}
+
+.avatar-menu__item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.avatar-menu__item--danger {
+  color: var(--danger);
 }
 
 @media (max-width: 560px) {
@@ -723,6 +800,11 @@ small {
 
   .navbar__user {
     display: none;
+  }
+
+  .avatar-menu__dropdown {
+    right: -0.25rem;
+    min-width: 9.5rem;
   }
 }
 
