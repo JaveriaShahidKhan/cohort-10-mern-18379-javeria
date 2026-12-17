@@ -101,9 +101,6 @@ export default function Navbar() {
           <NavLink to="/" end className={({ isActive }) => (isActive ? "navbar__link navbar__link--active" : "navbar__link")}>
             Dashboard
           </NavLink>
-          <NavLink to="/profile" className={({ isActive }) => (isActive ? "navbar__link navbar__link--active" : "navbar__link")}>
-            Profile
-          </NavLink>
         </nav>
 
         <div className="navbar__account">

@@ -32,7 +32,7 @@ describe("Navbar avatar menu", () => {
     auth.logout.mockClear();
   });
 
-  test("shows the avatar initial instead of a Log out button and keeps the nav links", () => {
+  test("shows the avatar initial instead of a Log out button and keeps the Dashboard link", () => {
     renderNavbar();
 
     const button = avatarButton();
@@ -42,7 +42,9 @@ describe("Navbar avatar menu", () => {
 
     expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Profile" })).toBeInTheDocument();
+    // Profile lives only inside the dropdown now, not in the main navbar.
+    expect(screen.queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(/^Dashboard$/);
   });
 
   test("uses a fallback initial from the email when there is no name", () => {
@@ -131,6 +133,9 @@ describe("Navbar avatar menu", () => {
     renderNavbar();
 
     await user.click(avatarButton());
+    expect(screen.getByRole("menuitem", { name: "Profile" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("menuitem", { name: "Profile" }));
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
