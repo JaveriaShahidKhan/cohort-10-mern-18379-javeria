@@ -6,8 +6,18 @@ import Loader from "../components/Loader";
 import NoteCard from "../components/NoteCard";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
-import { deleteNote, getNotes, setNotePinned } from "../api/notes.api";
+import { deleteNote, getNotes, getNotesStats, setNotePinned } from "../api/notes.api";
+import { getFirstName, getGreeting } from "../utils/greeting";
 import sortNotes from "../utils/sortNotes";
+import { CATEGORIES } from "../constants/categories";
+
+const TAGLINE = "Here's what's on your mind today.";
+const STAT_CARDS = [
+  { key: "total", label: "Total Notes" },
+  { key: "pinned", label: "Pinned" },
+  { key: "thisWeek", label: "This Week" },
+];
+const CATEGORY_FILTERS = [{ label: "All", value: "" }, ...CATEGORIES.map((name) => ({ label: name, value: name }))];
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -16,12 +26,14 @@ export default function Dashboard() {
 
   const [notes, setNotes] = useState([]);
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState(location.state?.flash ?? "");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [pinningId, setPinningId] = useState(null);
+  const [stats, setStats] = useState(null);
 
   // Clear the flash message from history so a refresh does not show it again.
   useEffect(() => {
@@ -30,10 +42,10 @@ export default function Dashboard() {
   }, [location.pathname, location.state, navigate]);
 
   const loadNotes = useCallback(
-    async (term, { signal } = {}) => {
+    async (term, activeCategory, { signal } = {}) => {
       setLoading(true);
       try {
-        const list = await getNotes(term);
+        const list = await getNotes(term, activeCategory);
         if (signal?.cancelled) return;
         setNotes(sortNotes(list));
         setError("");
@@ -47,15 +59,30 @@ export default function Dashboard() {
     [],
   );
 
-  // Debounced search: one request ~300ms after typing stops.
+  // Debounced search: one request ~300ms after typing stops. Changing the
+  // category chip reloads immediately.
   useEffect(() => {
     const signal = { cancelled: false };
-    const timer = setTimeout(() => loadNotes(search.trim(), { signal }), search ? 300 : 0);
+    const timer = setTimeout(() => loadNotes(search.trim(), category, { signal }), search ? 300 : 0);
     return () => {
       signal.cancelled = true;
       clearTimeout(timer);
     };
-  }, [search, loadNotes]);
+  }, [search, category, loadNotes]);
+
+  // Stats come from their own endpoint (the note list is search-filtered), so
+  // they are loaded on mount and refreshed after a delete or pin toggle.
+  const loadStats = useCallback(async () => {
+    try {
+      setStats(await getNotesStats());
+    } catch {
+      setStats(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStats();
+  }, [loadStats]);
 
   const isEmpty = useMemo(() => !loading && notes.length === 0, [loading, notes]);
 
@@ -71,6 +98,7 @@ export default function Dashboard() {
         sortNotes(current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))),
       );
       setError("");
+      loadStats();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {
@@ -87,6 +115,7 @@ export default function Dashboard() {
       setNotes((current) => current.filter((note) => note.id !== pendingDelete.id));
       setFlash("Note deleted");
       setPendingDelete(null);
+      loadStats();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {
@@ -98,13 +127,38 @@ export default function Dashboard() {
     <main className="page">
       <header className="page__header">
         <div>
-          <h1>Your notes</h1>
-          <p className="muted">Signed in as {user?.email}</p>
+          <h1>
+            {getGreeting()}, {getFirstName(user)}!
+          </h1>
+          <p className="muted">{TAGLINE}</p>
         </div>
         <Link className="btn btn--primary" to="/notes/new">
           New note
         </Link>
       </header>
+
+      <section className="stats-grid" aria-label="Note statistics">
+        {STAT_CARDS.map(({ key, label }) => (
+          <article className="stat-card" key={key}>
+            <p className="stat-card__label">{label}</p>
+            <p className="stat-card__value">{stats ? stats[key] : "–"}</p>
+          </article>
+        ))}
+      </section>
+
+      <div className="filter-chips" role="group" aria-label="Filter by category">
+        {CATEGORY_FILTERS.map((filter) => (
+          <button
+            key={filter.label}
+            type="button"
+            className={`chip${category === filter.value ? " chip--active" : ""}`}
+            aria-pressed={category === filter.value}
+            onClick={() => setCategory(filter.value)}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
 
       <div className="toolbar-search">
         <input
@@ -123,11 +177,19 @@ export default function Dashboard() {
 
       {isEmpty && !error ? (
         <section className="card empty">
-          <h2>{search ? "No notes match that search" : "No notes yet"}</h2>
+          <h2>
+            {search
+              ? "No notes match that search"
+              : category
+                ? `No notes in ${category}`
+                : "No notes yet"}
+          </h2>
           <p className="muted">
             {search
               ? "Try a different word, or clear the search box."
-              : "Create your first note to get started."}
+              : category
+                ? "Pick another category, or create a note in this one."
+                : "Create your first note to get started."}
           </p>
           {!search ? (
             <Link className="btn btn--primary" to="/notes/new">

@@ -5,6 +5,7 @@ import Loader from "../components/Loader";
 import NoteEditor from "../components/NoteEditor";
 import { apiErrorMessage } from "../api/axiosInstance";
 import { createNote, getNote, updateNote } from "../api/notes.api";
+import { CATEGORIES, DEFAULT_CATEGORY } from "../constants/categories";
 
 export default function NoteEditorPage() {
   const { id } = useParams();
@@ -13,6 +14,7 @@ export default function NoteEditorPage() {
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [category, setCategory] = useState(DEFAULT_CATEGORY);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -30,6 +32,7 @@ export default function NoteEditorPage() {
         if (cancelled) return;
         setTitle(note.title);
         setContent(note.content || "");
+        setCategory(note.category || DEFAULT_CATEGORY);
         setError("");
       })
       .catch((requestError) => {
@@ -56,9 +59,9 @@ export default function NoteEditorPage() {
     setSaving(true);
     try {
       if (isNew) {
-        await createNote({ title: title.trim(), content });
+        await createNote({ title: title.trim(), content, category });
       } else {
-        await updateNote(id, { title: title.trim(), content });
+        await updateNote(id, { title: title.trim(), content, category });
       }
       navigate("/", { replace: true, state: { flash: isNew ? "Note created" : "Note saved" } });
     } catch (requestError) {
@@ -91,6 +94,20 @@ export default function NoteEditorPage() {
           onChange={(event) => setTitle(event.target.value)}
           disabled={saving}
         />
+
+        <label htmlFor="category">Category</label>
+        <select
+          id="category"
+          value={category}
+          onChange={(event) => setCategory(event.target.value)}
+          disabled={saving}
+        >
+          {CATEGORIES.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
 
         <label htmlFor="content-editor">Content</label>
         <NoteEditor value={content} onChange={handleContentChange} disabled={saving} />
