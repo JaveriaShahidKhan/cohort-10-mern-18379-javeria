@@ -193,7 +193,9 @@ password without revealing whether an email is registered:
   by `SMTP_HOST/PORT/SECURE/FROM/USER/PASS`. A production boot without `SMTP_HOST`
   fails loudly in `config/env.js`; locally Compose adds a Mailpit container
   (`notes-javeria-mailpit`, inbox on 9400, SMTP on 9402) so the flow is testable
-  end to end. Tests stub the mail service and need no SMTP server.
+  end to end. Tests stub the mail service and need no SMTP server. Any SMTP
+  relay works by changing those variables; Resend is documented in
+  `.env.example` (`smtp.resend.com:465`, `SMTP_USER=resend`, `SMTP_PASS` = API key).
 - The reset link points at `${CLIENT_URL}/reset-password?token=...`; the React
   pages `ForgotPassword` and `ResetPassword` are public routes, and the login page
   links to `/forgot-password`.
