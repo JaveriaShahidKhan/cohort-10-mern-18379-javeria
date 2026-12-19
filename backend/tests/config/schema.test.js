@@ -7,7 +7,7 @@ const { ensureSchema } = require("../../src/config/schema");
 describe("ensureSchema", () => {
   afterEach(() => sinon.restore());
 
-  it("adds the pinned column when an existing notes table is missing it", async () => {
+  it("adds pinned and category when an existing notes table is missing both", async () => {
     const addColumn = sinon.stub().resolves();
     sinon.stub(sequelize, "getQueryInterface").returns({
       showAllTables: sinon.stub().resolves(["notes", "users"]),
@@ -17,19 +17,40 @@ describe("ensureSchema", () => {
 
     await ensureSchema();
 
-    expect(addColumn.calledOnce).to.equal(true);
-    const [table, column, definition] = addColumn.firstCall.args;
-    expect(table).to.equal("notes");
-    expect(column).to.equal("pinned");
-    expect(definition.allowNull).to.equal(false);
-    expect(definition.defaultValue).to.equal(false);
+    expect(addColumn.callCount).to.equal(2);
+
+    const [pinnedTable, pinnedColumn, pinnedDefinition] = addColumn.getCall(0).args;
+    expect(pinnedTable).to.equal("notes");
+    expect(pinnedColumn).to.equal("pinned");
+    expect(pinnedDefinition.allowNull).to.equal(false);
+    expect(pinnedDefinition.defaultValue).to.equal(false);
+
+    const [categoryTable, categoryColumn, categoryDefinition] = addColumn.getCall(1).args;
+    expect(categoryTable).to.equal("notes");
+    expect(categoryColumn).to.equal("category");
+    expect(categoryDefinition.allowNull).to.equal(false);
+    expect(categoryDefinition.defaultValue).to.equal("Personal");
   });
 
-  it("does nothing when the column is already there", async () => {
-    const addColumn = sinon.stub();
+  it("adds only category when pinned is already there", async () => {
+    const addColumn = sinon.stub().resolves();
     sinon.stub(sequelize, "getQueryInterface").returns({
       showAllTables: sinon.stub().resolves(["notes"]),
       describeTable: sinon.stub().resolves({ id: {}, pinned: {} }),
+      addColumn,
+    });
+
+    await ensureSchema();
+
+    expect(addColumn.callCount).to.equal(1);
+    expect(addColumn.firstCall.args[1]).to.equal("category");
+  });
+
+  it("does nothing when both columns are already there", async () => {
+    const addColumn = sinon.stub();
+    sinon.stub(sequelize, "getQueryInterface").returns({
+      showAllTables: sinon.stub().resolves(["notes"]),
+      describeTable: sinon.stub().resolves({ id: {}, pinned: {}, category: {} }),
       addColumn,
     });
 

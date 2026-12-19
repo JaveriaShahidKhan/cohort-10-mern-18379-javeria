@@ -15,6 +15,15 @@ async function ensureNotesColumns(queryInterface) {
       defaultValue: false,
     });
   }
+
+  // Existing rows take the column default, so every old note becomes Personal.
+  if (!columns.category) {
+    await queryInterface.addColumn("notes", "category", {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: "Personal",
+    });
+  }
 }
 
 async function ensureSchema() {

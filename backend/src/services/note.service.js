@@ -2,6 +2,7 @@
 // turning "not yours" into 404 so note ids cannot be probed.
 const sanitizeHtml = require("sanitize-html");
 const AppError = require("../utils/AppError");
+const { CATEGORIES, DEFAULT_CATEGORY } = require("../constants/categories");
 const noteRepository = require("../repositories/note.repository");
 
 const ALLOWED_TAGS = [
@@ -20,8 +21,16 @@ function sanitizeContent(content) {
   return sanitizeHtml(content ?? "", SANITIZE_OPTIONS);
 }
 
-function list(userId, { search } = {}) {
-  return noteRepository.findAllByUser(userId, search);
+function normalizeCategory(category) {
+  if (category === undefined || category === null || category === "") return DEFAULT_CATEGORY;
+  if (!CATEGORIES.includes(category)) {
+    throw AppError.badRequest(`category must be one of: ${CATEGORIES.join(", ")}`);
+  }
+  return category;
+}
+
+function list(userId, { search, category } = {}) {
+  return noteRepository.findAllByUser(userId, search, category || undefined);
 }
 
 async function getOne(userId, id) {
@@ -30,8 +39,13 @@ async function getOne(userId, id) {
   return note;
 }
 
-function create(userId, { title, content }) {
-  return noteRepository.create({ userId, title: title.trim(), content: sanitizeContent(content) });
+function create(userId, { title, content, category }) {
+  return noteRepository.create({
+    userId,
+    title: title.trim(),
+    content: sanitizeContent(content),
+    category: normalizeCategory(category),
+  });
 }
 
 async function update(userId, id, values) {
@@ -40,6 +54,7 @@ async function update(userId, id, values) {
 
   if (values.title !== undefined) patch.title = values.title.trim();
   if (values.content !== undefined) patch.content = sanitizeContent(values.content);
+  if (values.category !== undefined) patch.category = normalizeCategory(values.category);
 
   return noteRepository.update(note, patch);
 }
@@ -57,4 +72,8 @@ async function setPinned(userId, id, pinned) {
   return noteRepository.setPinned(note, pinned);
 }
 
-module.exports = { list, getOne, create, update, remove, setPinned, sanitizeContent };
+function getStats(userId) {
+  return noteRepository.countByUser(userId);
+}
+
+module.exports = { list, getOne, getStats, create, update, remove, setPinned, sanitizeContent };

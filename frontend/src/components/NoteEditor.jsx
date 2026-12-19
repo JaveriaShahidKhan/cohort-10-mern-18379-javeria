@@ -32,6 +32,10 @@ export default function NoteEditor({ value, onChange, disabled }) {
     extensions: EXTENSIONS,
     content: value || "<p></p>",
     editable: !disabled,
+    // Create the ProseMirror view after mount. With the default (true) a hard
+    // load of /notes/new or /notes/:id calls getHTML() before the view exists and
+    // crashes with "Cannot read properties of null (reading 'cached')".
+    immediatelyRender: false,
     editorProps: {
       attributes: {
         class: "editor__content",

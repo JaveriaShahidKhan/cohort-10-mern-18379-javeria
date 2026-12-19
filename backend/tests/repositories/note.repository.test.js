@@ -41,12 +41,39 @@ describe("note.repository", () => {
     expect(findOne.firstCall.args[0]).to.deep.equal({ where: { id: 1, userId: 5 } });
   });
 
-  it("create stores the owner and the fields", async () => {
+  it("create stores the owner, the fields and the category", async () => {
     const create = sinon.stub(Note, "create").resolves({ id: 2 });
 
-    await noteRepository.create({ userId: 5, title: "t", content: "<p>c</p>" });
+    await noteRepository.create({ userId: 5, title: "t", content: "<p>c</p>", category: "Work" });
 
-    expect(create.firstCall.args[0]).to.deep.equal({ userId: 5, title: "t", content: "<p>c</p>" });
+    expect(create.firstCall.args[0]).to.deep.equal({
+      userId: 5,
+      title: "t",
+      content: "<p>c</p>",
+      category: "Work",
+    });
+  });
+
+  it("findAllByUser adds the category to the same where clause as search", async () => {
+    const findAll = sinon.stub(Note, "findAll").resolves([]);
+
+    await noteRepository.findAllByUser(5, "milk", "Work");
+
+    const where = findAll.firstCall.args[0].where;
+    expect(where.userId).to.equal(5);
+    expect(where.category).to.equal("Work");
+    expect(where[Op.or]).to.deep.equal([
+      { title: { [Op.like]: "%milk%" } },
+      { content: { [Op.like]: "%milk%" } },
+    ]);
+  });
+
+  it("findAllByUser leaves category out when no filter is given", async () => {
+    const findAll = sinon.stub(Note, "findAll").resolves([]);
+
+    await noteRepository.findAllByUser(5, undefined, undefined);
+
+    expect(findAll.firstCall.args[0].where).to.deep.equal({ userId: 5 });
   });
 
   it("update and remove work on the instance they are given", async () => {
@@ -67,5 +94,27 @@ describe("note.repository", () => {
     expect(note.update.firstCall.args[0]).to.deep.equal({ pinned: true });
     expect(note.update.firstCall.args[1]).to.deep.equal({ silent: true });
     expect(result.pinned).to.equal(true);
+  });
+
+  it("countByUser returns total, pinned and this-week counts scoped to the user", async () => {
+    const count = sinon.stub(Note, "count");
+    count.onCall(0).resolves(6);
+    count.onCall(1).resolves(2);
+    count.onCall(2).resolves(3);
+
+    const result = await noteRepository.countByUser(7);
+
+    expect(result).to.deep.equal({ total: 6, pinned: 2, thisWeek: 3 });
+    expect(count.callCount).to.equal(3);
+    expect(count.getCall(0).args[0].where).to.deep.equal({ userId: 7 });
+    expect(count.getCall(1).args[0].where).to.deep.equal({ userId: 7, pinned: true });
+
+    const weekWhere = count.getCall(2).args[0].where;
+    expect(weekWhere.userId).to.equal(7);
+    const operator = Object.getOwnPropertySymbols(weekWhere.createdAt)[0];
+    const since = weekWhere.createdAt[operator];
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    expect(since).to.be.instanceOf(Date);
+    expect(Date.now() - since.getTime()).to.be.within(weekMs - 5000, weekMs + 5000);
   });
 });

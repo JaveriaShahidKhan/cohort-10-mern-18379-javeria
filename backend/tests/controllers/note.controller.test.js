@@ -24,7 +24,20 @@ describe("note.controller", () => {
 
     expect(res.statusCode).to.equal(200);
     expect(res.body).to.deep.equal({ success: true, data: { notes: [{ id: 1 }] } });
-    expect(list.calledWith(9, { search: "milk" })).to.equal(true);
+    expect(list.calledWith(9, { search: "milk", category: undefined })).to.equal(true);
+  });
+
+  it("list forwards the category filter alongside the search term", async () => {
+    const list = sinon.stub(noteService, "list").resolves([]);
+    const res = createResponse();
+
+    await run(
+      noteController.list,
+      createRequest({ user: { id: 9 }, query: { search: "milk", category: "Work" } }),
+      res,
+    );
+
+    expect(list.calledWith(9, { search: "milk", category: "Work" })).to.equal(true);
   });
 
   it("getOne converts the id to a number", async () => {
@@ -115,5 +128,27 @@ describe("note.controller", () => {
     );
 
     expect(error.statusCode).to.equal(404);
+  });
+
+  it("stats answers 200 with the logged-in user's counts", async () => {
+    const getStats = sinon.stub(noteService, "getStats").resolves({ total: 4, pinned: 1, thisWeek: 2 });
+    const res = createResponse();
+
+    const error = await run(noteController.stats, createRequest({ user: { id: 9 } }), res);
+
+    expect(error).to.equal(undefined);
+    expect(res.statusCode).to.equal(200);
+    expect(res.body).to.deep.equal({ success: true, data: { stats: { total: 4, pinned: 1, thisWeek: 2 } } });
+    expect(getStats.calledWith(9)).to.equal(true);
+  });
+
+  it("stats forwards a service error", async () => {
+    const failure = Object.assign(new Error("boom"), { statusCode: 500 });
+    sinon.stub(noteService, "getStats").rejects(failure);
+    const res = createResponse();
+
+    const error = await run(noteController.stats, createRequest({ user: { id: 9 } }), res);
+
+    expect(error.statusCode).to.equal(500);
   });
 });
