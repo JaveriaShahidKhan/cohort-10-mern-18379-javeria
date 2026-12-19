@@ -13,4 +13,8 @@ module.exports = {
   create({ name, email, passwordHash }) {
     return User.create({ name, email, passwordHash });
   },
+
+  updatePasswordHash(user, passwordHash) {
+    return user.update({ passwordHash });
+  },
 };

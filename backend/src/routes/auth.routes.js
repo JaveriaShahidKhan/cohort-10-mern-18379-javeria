@@ -58,4 +58,41 @@ router.post("/signup", authLimiter, validate(signupRules), authController.signup
 router.post("/login", authLimiter, validate(loginRules), authController.login);
 router.get("/me", protect, authController.me);
 
+const forgotPasswordRules = [
+  body("email")
+    .exists({ values: "falsy" })
+    .withMessage("email is required")
+    .bail()
+    .trim()
+    .isEmail()
+    .withMessage("email must be a valid address")
+    .normalizeEmail(),
+];
+
+const resetPasswordRules = [
+  body("token")
+    .exists({ values: "falsy" })
+    .withMessage("token is required")
+    .bail()
+    .isString()
+    .withMessage("token must be text")
+    .bail()
+    .trim()
+    .isLength({ min: 32, max: 128 })
+    .withMessage("reset token is invalid"),
+  body("password")
+    .exists({ values: "falsy" })
+    .withMessage("password is required")
+    .bail()
+    .isLength({ min: 8 })
+    .withMessage("password must be at least 8 characters")
+    .matches(/[A-Za-z]/)
+    .withMessage("password must contain a letter")
+    .matches(/[0-9]/)
+    .withMessage("password must contain a number"),
+];
+
+router.post("/forgot-password", authLimiter, validate(forgotPasswordRules), authController.forgotPassword);
+router.post("/reset-password", authLimiter, validate(resetPasswordRules), authController.resetPassword);
+
 module.exports = router;

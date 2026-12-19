@@ -175,3 +175,27 @@ Because `sequelize.sync()` never adds columns to an existing table, `ensureSchem
 (`backend/src/config/schema.js`) runs on boot after `sync()` and adds `pinned` with
 `queryInterface.addColumn` only when the column is missing. That upgrades an existing
 database without data loss and without `sync({ alter: true })`, which rebuilds tables.
+
+## D-020 - Password reset: hashed single-use tokens over SMTP
+
+`POST /auth/forgot-password` and `POST /auth/reset-password` replace a forgotten
+password without revealing whether an email is registered:
+
+- The emailed token is 32 random bytes (64 hex chars); only its SHA-256 is kept,
+  in `password_reset_tokens`, together with `expires_at` (default 30 minutes,
+  `RESET_TOKEN_TTL_MINUTES`) and `consumed_at`.
+- Requesting a new link invalidates every earlier unused token for that user, and
+  a successful reset consumes the token and clears the rest.
+- The response is always `200` with "If an account exists for that email, a reset
+  link is on its way." - unknown emails, mail failures and known emails look the
+  same to the caller (delivery errors go to the log).
+- Delivery is SMTP through `nodemailer` (`src/services/mail.service.js`), configured
+  by `SMTP_HOST/PORT/SECURE/FROM/USER/PASS`. A production boot without `SMTP_HOST`
+  fails loudly in `config/env.js`; locally Compose adds a Mailpit container
+  (`notes-javeria-mailpit`, inbox on 9400, SMTP on 9402) so the flow is testable
+  end to end. Tests stub the mail service and need no SMTP server. Any SMTP
+  relay works by changing those variables; Resend is documented in
+  `.env.example` (`smtp.resend.com:465`, `SMTP_USER=resend`, `SMTP_PASS` = API key).
+- The reset link points at `${CLIENT_URL}/reset-password?token=...`; the React
+  pages `ForgotPassword` and `ResetPassword` are public routes, and the login page
+  links to `/forgot-password`.

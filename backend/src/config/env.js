@@ -51,6 +51,28 @@ function loadEnv() {
     fail("JWT_SECRET must be at least 32 characters in production");
   }
 
+  // SMTP carries the password-reset email. It is optional locally (tests never
+  // send mail) but a production box without it would silently drop resets.
+  const smtpHost = process.env.SMTP_HOST || "";
+  if (nodeEnv === "production" && !smtpHost) {
+    fail("SMTP_HOST is required in production so password reset emails can be sent");
+  }
+  const smtpUser = process.env.SMTP_USER || "";
+  const smtpPass = process.env.SMTP_PASS || "";
+  if (Boolean(smtpUser) !== Boolean(smtpPass)) {
+    fail("SMTP_USER and SMTP_PASS must be set together");
+  }
+  const smtp = smtpHost
+    ? {
+        host: smtpHost,
+        port: readInt("SMTP_PORT", 587),
+        secure: readBool("SMTP_SECURE", false),
+        user: smtpUser,
+        pass: smtpPass,
+        from: process.env.SMTP_FROM || "Notes App <no-reply@notes.local>",
+      }
+    : null;
+
   return {
     nodeEnv,
     isProduction: nodeEnv === "production",
@@ -64,6 +86,8 @@ function loadEnv() {
       expiresIn: process.env.JWT_EXPIRES_IN || "1d",
     },
     bcryptSaltRounds: readInt("BCRYPT_SALT_ROUNDS", 10, { min: 4, max: 15 }),
+    smtp,
+    resetTokenTtlMinutes: readInt("RESET_TOKEN_TTL_MINUTES", 30, { min: 5, max: 1440 }),
     db: {
       host: process.env.DB_HOST,
       port: readInt("DB_PORT", 3306),

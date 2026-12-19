@@ -111,6 +111,12 @@ a:hover {
   font-size: 0.95rem;
 }
 
+.auth__forgot {
+  margin: 0.4rem 0 0;
+  text-align: right;
+  font-size: 0.9rem;
+}
+
 .page {
   max-width: 980px;
   margin: 0 auto;
