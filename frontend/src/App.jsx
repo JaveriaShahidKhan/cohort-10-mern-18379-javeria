@@ -27,6 +27,8 @@ export default function App() {
 
             <Route element={<ProtectedLayout />}>
               <Route path="/" element={<Dashboard />} />
+              {/* All Notes reuses the notes dashboard list until a dedicated page exists. */}
+              <Route path="/notes" element={<Dashboard />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/notes/new" element={<NoteEditorPage />} />
               <Route path="/notes/:id" element={<NoteEditorPage />} />
