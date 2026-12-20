@@ -173,3 +173,24 @@ describe("NoteCard details and actions", () => {
     expect(document.querySelector(".note-card")).toHaveClass("note-card--list");
   });
 });
+
+describe("NoteCard selection", () => {
+  test("does not render a checkbox unless selection mode is active", () => {
+    renderCard();
+
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  test("renders an accessible checkbox, selected styling and calls onSelect", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    renderCard({ selectable: true, selected: true, onSelect });
+
+    const checkbox = screen.getByRole("checkbox", { name: "Select Alpha note" });
+    expect(checkbox).toBeChecked();
+    expect(document.querySelector(".note-card")).toHaveClass("note-card--selectable", "note-card--selected");
+
+    await user.click(checkbox);
+    expect(onSelect).toHaveBeenCalledWith(1);
+  });
+});

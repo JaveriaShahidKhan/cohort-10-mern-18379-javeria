@@ -20,14 +20,21 @@ function timestamp(value) {
 
 // The All Notes page lets the visitor pick the order explicitly, so these sorts
 // follow the chosen field directly (pins stay visible but do not override it).
+// Values: oldest/newest (created), updated/least-updated (edited), alpha.
 export function sortNotesBy(notes, sortBy = "updated") {
   const list = [...notes];
 
   switch (sortBy) {
     case "created":
+    case "newest":
       return list.sort(
         (first, second) =>
           timestamp(second.createdAt) - timestamp(first.createdAt) || Number(second.id) - Number(first.id),
+      );
+    case "least-updated":
+      return list.sort(
+        (first, second) =>
+          timestamp(first.updatedAt) - timestamp(second.updatedAt) || Number(first.id) - Number(second.id),
       );
     case "oldest":
       return list.sort(

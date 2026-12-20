@@ -13,6 +13,9 @@ export default function NoteCard({
   onTogglePin,
   pinning = false,
   view = "grid",
+  selectable = false,
+  selected = false,
+  onSelect,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -80,11 +83,25 @@ export default function NoteCard({
 
   return (
     <article
-      className={`note-card${isList ? " note-card--list" : ""}${note.pinned ? " note-card--pinned" : ""}`}
+      className={`note-card${isList ? " note-card--list" : ""}${note.pinned ? " note-card--pinned" : ""}${
+        selectable ? " note-card--selectable" : ""
+      }${selected ? " note-card--selected" : ""}`}
     >
       <span className="note-card__category">{category}</span>
 
       <div className="note-card__controls">
+        {selectable ? (
+          <label className="note-card__select" title={`Select ${note.title}`}>
+            <input
+              type="checkbox"
+              className="note-card__checkbox"
+              checked={selected}
+              onChange={() => onSelect?.(note.id)}
+              aria-label={`Select ${note.title}`}
+            />
+          </label>
+        ) : null}
+
         <button
           type="button"
           className={`note-card__pin${note.pinned ? " note-card__pin--active" : ""}`}

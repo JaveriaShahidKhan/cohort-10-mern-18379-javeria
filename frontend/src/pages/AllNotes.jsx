@@ -1,35 +1,42 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Filter,
   LayoutGrid,
   List,
+  ListChecks,
+  Pin,
+  PinOff,
   Plus,
-  RotateCcw,
   Search,
-  SlidersHorizontal,
+  Trash2,
   X,
 } from "lucide-react";
 import Alert from "../components/Alert";
 import ConfirmDialog from "../components/ConfirmDialog";
+import FiltersPanel from "../components/FiltersPanel";
 import Loader from "../components/Loader";
 import NoteCard from "../components/NoteCard";
 import { apiErrorMessage } from "../api/axiosInstance";
 import { deleteNote, getNotes, setNotePinned } from "../api/notes.api";
-import { CATEGORIES } from "../constants/categories";
 import { sortNotesBy } from "../utils/sortNotes";
-import stripHtml from "../utils/stripHtml";
+import {
+  DEFAULT_FILTERS,
+  countActiveFilters,
+  filterNotes,
+  normalizeFilters,
+  removeFilterFrom,
+} from "../utils/noteFilters";
 
 const VIEW_STORAGE_KEY = "notes.all.view";
 const VIEW_OPTIONS = ["grid", "list"];
 const FLASH_DURATION_MS = 4000;
 
-const CATEGORY_FILTERS = [{ label: "All", value: "" }, ...CATEGORIES.map((name) => ({ label: name, value: name }))];
-
 const SORT_OPTIONS = [
-  { value: "updated", label: "Recently Updated" },
-  { value: "created", label: "Recently Created" },
   { value: "oldest", label: "Oldest First" },
-  { value: "alpha", label: "Alphabetical A–Z" },
+  { value: "newest", label: "Newest First" },
+  { value: "updated", label: "Recently Updated" },
+  { value: "least-updated", label: "Least Recently Updated" },
 ];
 
 function readStoredView() {
@@ -57,16 +64,22 @@ export default function AllNotes() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [sortBy, setSortBy] = useState("updated");
+  const [appliedFilters, setAppliedFilters] = useState(() => ({ ...DEFAULT_FILTERS }));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortBy, setSortBy] = useState("oldest");
   const [view, setView] = useState(readStoredView);
+
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const [flash, setFlash] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [pendingBulkDelete, setPendingBulkDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [pinningId, setPinningId] = useState(null);
 
-  // Notes are fetched once for this page; search, category, sort and view all
+  // Notes are fetched once for this page; search, filters, sort and view all
   // run locally on that snapshot so browsing does not trigger extra API calls.
   const loadNotes = useCallback(async ({ signal } = {}) => {
     setLoading(true);
@@ -76,6 +89,7 @@ export default function AllNotes() {
       const list = await getNotes();
       if (signal?.cancelled) return;
       setNotes(Array.isArray(list) ? list : []);
+      setSelectedIds(new Set());
     } catch (requestError) {
       if (signal?.cancelled) return;
       setNotes([]);
@@ -103,26 +117,28 @@ export default function AllNotes() {
     return () => clearTimeout(timer);
   }, [flash]);
 
-  const normalizedSearch = search.trim().toLowerCase();
+  // Selected notes that become hidden by a new search/filter must not linger
+  // in the bulk selection.
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [search, appliedFilters]);
 
   const filteredNotes = useMemo(() => {
-    const filtered = notes.filter((note) => {
-      if (category && note.category !== category) return false;
-      if (!normalizedSearch) return true;
-
-      // Match across the title and the full plain-text content, ignoring markup.
-      const title = String(note.title ?? "").toLowerCase();
-      const content = stripHtml(note.content, Infinity).toLowerCase();
-      return title.includes(normalizedSearch) || content.includes(normalizedSearch);
-    });
-
+    const filtered = filterNotes(notes, { search, filters: appliedFilters });
     return sortNotesBy(filtered, sortBy);
-  }, [notes, search, category, normalizedSearch, sortBy]);
+  }, [notes, search, appliedFilters, sortBy]);
 
   const totalCount = notes.length;
   const visibleCount = filteredNotes.length;
-  const hasActiveFilters = Boolean(search.trim() || category);
-  const newNoteTo = category ? `/notes/new?category=${encodeURIComponent(category)}` : "/notes/new";
+  const activeFilterCount = countActiveFilters(appliedFilters);
+  const hasActiveFilters = Boolean(search.trim() || activeFilterCount > 0);
+  const newNoteTo = appliedFilters.category
+    ? `/notes/new?category=${encodeURIComponent(appliedFilters.category)}`
+    : "/notes/new";
+
+  const selectedCount = selectedIds.size;
+  const allVisibleSelected =
+    visibleCount > 0 && filteredNotes.every((note) => selectedIds.has(note.id));
 
   let countLabel = `${totalCount} ${totalCount === 1 ? "note" : "notes"}`;
   if (loading) countLabel = "Loading notes...";
@@ -134,21 +150,71 @@ export default function AllNotes() {
   let emptyTitle = "No notes yet";
   let emptyMessage = "Create your first note to get started.";
   if (notes.length > 0) {
-    if (search.trim() && category) {
-      emptyTitle = `No ${category} notes match that search`;
-      emptyMessage = `Try a different word, clear the search, or reset the filters to see all notes.`;
+    if (search.trim() && appliedFilters.category) {
+      emptyTitle = `No ${appliedFilters.category} notes match that search`;
+      emptyMessage = "Try a different word, clear the search, or reset the filters to see all notes.";
     } else if (search.trim()) {
       emptyTitle = "No notes match that search";
       emptyMessage = "Try a different word, or clear the search to see all your notes.";
-    } else if (category) {
-      emptyTitle = `No notes in ${category}`;
-      emptyMessage = "Pick another category, or create a note in this one.";
+    } else if (activeFilterCount > 0) {
+      if (appliedFilters.category && activeFilterCount === 1) {
+        emptyTitle = `No notes in ${appliedFilters.category}`;
+        emptyMessage = "Pick another category, or create a note in this one.";
+      } else {
+        emptyTitle = "No notes match these filters";
+        emptyMessage = "Try adjusting or clearing your filters to see more notes.";
+      }
     }
   }
 
   function clearFilters() {
     setSearch("");
-    setCategory("");
+    setAppliedFilters({ ...DEFAULT_FILTERS });
+  }
+
+  function handleApplyFilters(nextFilters) {
+    setAppliedFilters(normalizeFilters(nextFilters));
+    setFiltersOpen(false);
+  }
+
+  function handleClearAllFilters() {
+    setAppliedFilters({ ...DEFAULT_FILTERS });
+  }
+
+  function handleRemoveAppliedFilter(key) {
+    setAppliedFilters((current) => removeFilterFrom(current, key));
+  }
+
+  function toggleSelectionMode() {
+    if (selectionMode) {
+      setSelectionMode(false);
+      setSelectedIds(new Set());
+    } else {
+      setSelectionMode(true);
+    }
+  }
+
+  function exitSelectionMode() {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+  }
+
+  function toggleSelectNote(id) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAllVisible() {
+    const visibleIds = filteredNotes.map((note) => note.id);
+    if (allVisibleSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(visibleIds));
+    }
   }
 
   async function togglePin(note) {
@@ -164,6 +230,26 @@ export default function AllNotes() {
     }
   }
 
+  async function bulkSetPinned(pinned) {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+
+    setBulkBusy(true);
+    setActionError("");
+    try {
+      const updatedNotes = await Promise.all(ids.map((id) => setNotePinned(id, pinned)));
+      const updatedById = new Map(updatedNotes.map((note) => [note.id, note]));
+      setNotes((current) =>
+        current.map((item) => (updatedById.has(item.id) ? { ...item, ...updatedById.get(item.id) } : item)),
+      );
+      setFlash(`${ids.length} ${ids.length === 1 ? "note" : "notes"} ${pinned ? "pinned" : "unpinned"}`);
+    } catch (requestError) {
+      setActionError(apiErrorMessage(requestError));
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   async function confirmDelete() {
     if (!pendingDelete) return;
 
@@ -172,6 +258,12 @@ export default function AllNotes() {
     try {
       await deleteNote(pendingDelete.id);
       setNotes((current) => current.filter((note) => note.id !== pendingDelete.id));
+      setSelectedIds((current) => {
+        if (!current.has(pendingDelete.id)) return current;
+        const next = new Set(current);
+        next.delete(pendingDelete.id);
+        return next;
+      });
       setFlash("Note deleted");
       setPendingDelete(null);
     } catch (requestError) {
@@ -180,6 +272,30 @@ export default function AllNotes() {
       setDeleting(false);
     }
   }
+
+  async function confirmBulkDelete() {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+
+    setBulkBusy(true);
+    setActionError("");
+    try {
+      await Promise.all(ids.map((id) => deleteNote(id)));
+      setNotes((current) => current.filter((note) => !selectedIds.has(note.id)));
+      setFlash(`${ids.length} ${ids.length === 1 ? "note" : "notes"} deleted`);
+      setPendingBulkDelete(false);
+      setSelectedIds(new Set());
+      setSelectionMode(false);
+    } catch (requestError) {
+      setActionError(apiErrorMessage(requestError));
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  const filterButtonLabel = activeFilterCount
+    ? `Filter, ${activeFilterCount} active ${activeFilterCount === 1 ? "filter" : "filters"}`
+    : "Filter";
 
   return (
     <main className="page all-notes">
@@ -199,45 +315,75 @@ export default function AllNotes() {
       <Alert tone="success">{flash}</Alert>
       <Alert>{actionError}</Alert>
 
-      <section className="all-notes__toolbar" aria-label="Search, filter and sort notes">
-        <div className="all-notes__search">
-          <Search size={18} className="all-notes__search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            placeholder="Search title or content"
-            aria-label="Search notes"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          {search ? (
-            <button
-              type="button"
-              className="all-notes__search-clear"
-              aria-label="Clear search"
-              onClick={() => setSearch("")}
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-
-        <div className="all-notes__controls">
-          <label className="all-notes__sort" htmlFor="all-notes-sort">
-            <SlidersHorizontal size={16} aria-hidden="true" />
-            <span>Sort by</span>
-          </label>
-          <select
-            id="all-notes-sort"
-            className="all-notes__sort-select"
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value)}
+      <div className="all-notes__search">
+        <Search size={18} className="all-notes__search-icon" aria-hidden="true" />
+        <input
+          type="search"
+          placeholder="Search title or content"
+          aria-label="Search notes"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        {search ? (
+          <button
+            type="button"
+            className="all-notes__search-clear"
+            aria-label="Clear search"
+            onClick={() => setSearch("")}
           >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            <X size={16} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+
+      <div className="notes-toolbar-wrap">
+        <section className="notes-toolbar" aria-label="Notes toolbar">
+          <button
+            type="button"
+            className={`toolbar-button${selectionMode ? " toolbar-button--active" : ""}`}
+            aria-pressed={selectionMode}
+            onClick={toggleSelectionMode}
+          >
+            <ListChecks size={17} aria-hidden="true" />
+            <span>Select</span>
+          </button>
+
+          <div className="notes-toolbar__sort">
+            <label className="notes-toolbar__sort-label" htmlFor="all-notes-sort">
+              Sort
+            </label>
+            <select
+              id="all-notes-sort"
+              className="notes-toolbar__select"
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value)}
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className={`toolbar-button toolbar-button--filter${
+              filtersOpen || activeFilterCount > 0 ? " toolbar-button--active" : ""
+            }`}
+            aria-expanded={filtersOpen}
+            aria-controls="filters-panel"
+            aria-label={filterButtonLabel}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <Filter size={16} aria-hidden="true" />
+            <span>Filter</span>
+            {activeFilterCount > 0 ? (
+              <span className="toolbar-button__count" aria-hidden="true">
+                {activeFilterCount}
+              </span>
+            ) : null}
+          </button>
 
           <div className="view-toggle" role="group" aria-label="Note layout">
             <button
@@ -245,47 +391,71 @@ export default function AllNotes() {
               className={`view-toggle__btn${view === "grid" ? " view-toggle__btn--active" : ""}`}
               aria-label="Grid view"
               aria-pressed={view === "grid"}
+              title="Grid view"
               onClick={() => setView("grid")}
             >
-              <LayoutGrid size={16} aria-hidden="true" />
-              <span>Grid</span>
+              <LayoutGrid size={17} aria-hidden="true" />
             </button>
             <button
               type="button"
               className={`view-toggle__btn${view === "list" ? " view-toggle__btn--active" : ""}`}
               aria-label="List view"
               aria-pressed={view === "list"}
+              title="List view"
               onClick={() => setView("list")}
             >
-              <List size={16} aria-hidden="true" />
-              <span>List</span>
+              <List size={17} aria-hidden="true" />
             </button>
           </div>
+        </section>
 
-          <button
-            type="button"
-            className="btn btn--ghost all-notes__clear-filters"
-            onClick={clearFilters}
-            disabled={!hasActiveFilters}
-          >
-            <RotateCcw size={15} aria-hidden="true" />
-            Clear filters
-          </button>
-        </div>
-      </section>
-
-      <div className="filter-chips" role="group" aria-label="Filter by category">
-        {CATEGORY_FILTERS.map((filter) => (
-          <button
-            key={filter.label}
-            type="button"
-            className={`chip${category === filter.value ? " chip--active" : ""}`}
-            aria-pressed={category === filter.value}
-            onClick={() => setCategory(filter.value)}
-          >
-            {filter.label}
-          </button>
-        ))}
+        {selectionMode ? (
+          <div className="selection-bar" role="region" aria-label="Bulk selection" aria-busy={bulkBusy}>
+            <span className="selection-bar__count" role="status" aria-live="polite">
+              {selectedCount} selected
+            </span>
+            <div className="selection-bar__actions">
+              <button
+                type="button"
+                className="selection-bar__link"
+                onClick={toggleSelectAllVisible}
+                disabled={visibleCount === 0 || bulkBusy}
+              >
+                {allVisibleSelected ? "Clear selection" : "Select all"}
+              </button>
+              <button
+                type="button"
+                className="selection-bar__action"
+                onClick={() => bulkSetPinned(true)}
+                disabled={selectedCount === 0 || bulkBusy}
+              >
+                <Pin size={15} aria-hidden="true" />
+                Pin
+              </button>
+              <button
+                type="button"
+                className="selection-bar__action"
+                onClick={() => bulkSetPinned(false)}
+                disabled={selectedCount === 0 || bulkBusy}
+              >
+                <PinOff size={15} aria-hidden="true" />
+                Unpin
+              </button>
+              <button
+                type="button"
+                className="selection-bar__action"
+                onClick={() => setPendingBulkDelete(true)}
+                disabled={selectedCount === 0 || bulkBusy}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                Delete
+              </button>
+              <button type="button" className="selection-bar__exit" onClick={exitSelectionMode} disabled={bulkBusy}>
+                Exit selection
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {loading ? <Loader label="Loading your notes..." /> : null}
@@ -330,9 +500,22 @@ export default function AllNotes() {
               deleting={deleting && pendingDelete?.id === note.id}
               onTogglePin={togglePin}
               pinning={pinningId === note.id}
+              selectable={selectionMode}
+              selected={selectedIds.has(note.id)}
+              onSelect={toggleSelectNote}
             />
           ))}
         </div>
+      ) : null}
+
+      {filtersOpen ? (
+        <FiltersPanel
+          appliedFilters={appliedFilters}
+          onClose={() => setFiltersOpen(false)}
+          onApply={handleApplyFilters}
+          onClearAll={handleClearAllFilters}
+          onRemoveAppliedFilter={handleRemoveAppliedFilter}
+        />
       ) : null}
 
       <ConfirmDialog
@@ -343,6 +526,16 @@ export default function AllNotes() {
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
+      />
+
+      <ConfirmDialog
+        open={pendingBulkDelete}
+        title={`Delete ${selectedCount} ${selectedCount === 1 ? "note" : "notes"}?`}
+        message="The selected notes will be permanently removed."
+        confirmLabel={selectedCount === 1 ? "Delete note" : "Delete selected notes"}
+        busy={bulkBusy}
+        onConfirm={confirmBulkDelete}
+        onCancel={() => setPendingBulkDelete(false)}
       />
     </main>
   );

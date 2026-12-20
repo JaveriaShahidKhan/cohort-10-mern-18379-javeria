@@ -74,6 +74,14 @@ describe("sortNotesBy", () => {
     expect(sortNotesBy(notes, "created").map((note) => note.id)).toEqual([2, 4, 1, 3]);
   });
 
+  test("supports the newest alias for most recently created", () => {
+    expect(sortNotesBy(notes, "newest").map((note) => note.id)).toEqual([2, 4, 1, 3]);
+  });
+
+  test("sorts least recently updated first", () => {
+    expect(sortNotesBy(notes, "least-updated").map((note) => note.id)).toEqual([3, 2, 1, 4]);
+  });
+
   test("sorts oldest created notes first", () => {
     expect(sortNotesBy(notes, "oldest").map((note) => note.id)).toEqual([3, 1, 4, 2]);
   });
