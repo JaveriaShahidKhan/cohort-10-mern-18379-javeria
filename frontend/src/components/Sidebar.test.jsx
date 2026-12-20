@@ -50,7 +50,8 @@ describe("Sidebar", () => {
     renderSidebar();
     const sidebar = desktopSidebar();
 
-    expect(within(sidebar).getByRole("link", { name: "Notes" })).toHaveAttribute("href", "/");
+    expect(within(sidebar).getByRole("link", { name: "Notemind dashboard" })).toHaveAttribute("href", "/");
+    expect(within(sidebar).getAllByRole("img", { name: "Notemind" }).length).toBeGreaterThan(0);
     expect(within(sidebar).getByRole("link", { name: "New Note" })).toHaveAttribute("href", "/notes/new");
 
     expect(within(sidebar).getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();

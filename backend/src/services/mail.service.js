@@ -31,28 +31,39 @@ function escapeHtml(value) {
 function buildResetMessage({ to, name, resetUrl, expiresInMinutes }) {
   const safeName = escapeHtml(name || "there");
   const safeUrl = escapeHtml(resetUrl);
+  const logoUrl = `${env.clientUrl.replace(/\/+$/, "")}/email-logo.png`;
+  const safeLogoUrl = escapeHtml(logoUrl);
 
   const text = [
+    "Notemind",
+    "",
     `Hi ${name || "there"},`,
     "",
-    `We received a request to reset your Notes password. Open this link within ${expiresInMinutes} minutes to choose a new one:`,
+    `We received a request to reset your Notemind password. Open this link within ${expiresInMinutes} minutes to choose a new one:`,
     "",
     resetUrl,
     "",
     "If you did not ask for this, you can ignore this email - your password stays the same.",
   ].join("\n");
 
+  // Image-blocking clients fall back to the Notemind alt text; the plain-text
+  // part repeats the brand and the reset link in full.
   const html = [
+    '<div style="max-width: 520px; margin: 0 auto; padding: 24px; font-family: Arial, Helvetica, sans-serif; color: #141414; line-height: 1.55;">',
+    '<div style="padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid #E2D9C6;">',
+    `<img src="${safeLogoUrl}" alt="Notemind" width="180" style="display: block; width: 180px; max-width: 100%; height: auto; border: 0;" />`,
+    "</div>",
     `<p>Hi ${safeName},</p>`,
-    `<p>We received a request to reset your Notes password. Open this link within ${expiresInMinutes} minutes to choose a new one:</p>`,
+    `<p>We received a request to reset your Notemind password. Open this link within ${expiresInMinutes} minutes to choose a new one:</p>`,
     `<p><a href="${safeUrl}">${safeUrl}</a></p>`,
     "<p>If you did not ask for this, you can ignore this email - your password stays the same.</p>",
+    "</div>",
   ].join("\n");
 
   return {
     from: env.smtp ? env.smtp.from : "",
     to,
-    subject: "Reset your Notes password",
+    subject: "Reset your Notemind password",
     text,
     html,
   };

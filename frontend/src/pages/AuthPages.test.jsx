@@ -35,6 +35,19 @@ describe("Authentication pages", () => {
     useAuth.mockReturnValue({ token: null, login: vi.fn(), signup: vi.fn() });
   });
 
+  test("shows the full Notemind logo above each auth form", () => {
+    for (const [path, element, routePath] of [
+      ["/login", <Login />, "/login"],
+      ["/signup", <Signup />, "/signup"],
+      ["/forgot-password", <ForgotPassword />, "/forgot-password"],
+      ["/reset-password?token=abc", <ResetPassword />, "/reset-password"],
+    ]) {
+      const { unmount } = renderAt(path, element, routePath);
+      expect(screen.getByRole("img", { name: "Notemind" })).toBeInTheDocument();
+      unmount();
+    }
+  });
+
   test("sends an already authenticated visitor from /login to the dashboard", () => {
     useAuth.mockReturnValue({ token: "valid-token", login: vi.fn(), signup: vi.fn() });
 

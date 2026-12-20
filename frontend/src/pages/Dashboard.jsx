@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import Alert from "../components/Alert";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Loader from "../components/Loader";
+import Logo from "../components/Logo";
 import NoteCard from "../components/NoteCard";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
@@ -320,6 +321,7 @@ export default function Dashboard() {
 
       {isEmpty && !error ? (
         <section className="card empty">
+          <Logo variant="icon" size={56} className="empty__logo" />
           <h2>{emptyTitle}</h2>
           <p className="muted">{emptyMessage}</p>
           <div className="empty__actions">

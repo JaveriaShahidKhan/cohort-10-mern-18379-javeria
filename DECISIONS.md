@@ -320,3 +320,22 @@ gained multi-select tag pills plus active tag chips that remove individually or
 clear all. The popup remains the existing anchored popover, not a side panel.
 URL `?tagIds=` keeps tag browsing from the Tags page and All Notes in sync
 without refetching the note list.
+
+## D-025: Notemind branding uses derived logo variants with dark-mode art direction
+
+The attached logo is kept untouched at `frontend/src/assets/logo-original.jpg`.
+Because it arrived as a JPEG (no alpha channel), optimized PNG variants were
+derived from it without redrawing: `logo.png` / `logo-dark.png` (full icon +
+wordmark, 653x200) and `logo-icon.png` / `logo-icon-dark.png` (symbol only,
+210x256), with the dark versions using cream artwork for `#121212`. A single
+`Logo` component renders a `<picture>` with a
+`(prefers-color-scheme: dark)` source, so theme switching needs no JavaScript;
+its intrinsic `width`/`height` plus an explicit height prevent layout shift.
+The favicon/Apple/Android icons and Open Graph card are generated from the
+icon-only variant so the mark stays legible at 16px; `public/` assets are
+copied by the frontend Docker build and served by nginx. The password-reset
+email header points at `${CLIENT_URL}/email-logo.png` (backed by the text part
+and `alt="Notemind"` for clients that block images). No API or app logic was
+changed; only visible naming, package metadata, docs and tests were updated
+from the old app name to Notemind (feature labels such as "All Notes" and
+localStorage keys are intentionally unchanged).
