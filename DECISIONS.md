@@ -282,3 +282,41 @@ cover single/bulk moves to Trash, permanent deletes and Empty Trash; successful
 actions show a flash message and pending ids prevent duplicate requests.
 `NoteEditorPage` shows read-only state banners with the matching actions and
 hides Save for archived/trashed notes.
+
+## D-024 - Tags are per-user with normalized names and note_tags joins
+
+Tags are a first-class, per-user resource: `tags(id, user_id, name,
+normalized_name, created_at, updated_at)` with a unique key on
+`(user_id, normalized_name)` and `note_tags(note_id, tag_id, created_at)` as a
+composite-key join table with cascading foreign keys (migration
+`004_phase7_tags_and_note_tags.sql`). Display names keep the user's casing with
+runs of whitespace collapsed; `normalized_name` is the trimmed, space-collapsed
+lowercase uniqueness key, so "Work  Urgent" and "work urgent" cannot both exist
+for one user. Renaming a tag checks the same normalized key excluding itself
+(so capitalization-only renames work). Deleting a tag cascades only its
+`note_tags` rows; notes are never deleted with a tag.
+
+Every tag query is scoped by `user_id`; another user's tag is a 404 on rename,
+delete, filtering or note assignment, never a 403. `GET /tags` returns
+`{ id, name, noteCount }` sorted by name; `noteCount` counts active notes only
+(archived and trashed notes keep their assignments but are excluded from the
+count, matching tag browsing in All Notes). Tag IDs on note writes are optional:
+omitted means no tags on create and "leave existing tags unchanged" on update;
+an explicit `[]` clears them; the service validates ownership and replaces
+`note_tags` inside one transaction with the title/content/category update, so a
+foreign or missing tag rolls the whole update back. Routes reject duplicate or
+non-integer `tagIds` and caps a note at 50 tags.
+
+`GET /notes?tagIds=1,2` filters active notes with OR (any selected tag) using an
+IN subquery on `note_tags` joined to owned `tags`, so a note with several
+matching tags is returned once; it combines with `search` and `category`.
+Filtering by another user's tag id is a 404. Favorites and Recent still exclude
+archived/trashed notes; note payloads everywhere include a sorted `tags` array
+(empty for untagged notes). On the frontend, the Tags page (`/tags`) manages
+tags with create/rename dialogs, delete confirmation, search and active-note
+counts; the editor's compact `TagSelector` multi-selects or creates tags inline;
+`NoteCard` shows up to three tag chips; and the existing compact Filter popup
+gained multi-select tag pills plus active tag chips that remove individually or
+clear all. The popup remains the existing anchored popover, not a side panel.
+URL `?tagIds=` keeps tag browsing from the Tags page and All Notes in sync
+without refetching the note list.

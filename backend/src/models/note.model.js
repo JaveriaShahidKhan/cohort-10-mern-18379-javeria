@@ -58,6 +58,9 @@ module.exports = (sequelize) => {
     const favorite = values.favorite;
     delete values.favorite;
     values.isFavorite = Boolean(favorite);
+    values.tags = (values.tags || [])
+      .map((tag) => ({ id: tag.id, name: tag.name }))
+      .sort((first, second) => first.name.localeCompare(second.name) || first.id - second.id);
     return values;
   };
 

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import formatDate from "../utils/formatDate";
 import stripHtml from "../utils/stripHtml";
+import { tagTone } from "../utils/tagTone";
 
 const DEFAULT_CATEGORY = "Personal";
 
@@ -58,6 +59,9 @@ export default function NoteCard({
   const isList = view === "list";
   const isArchive = variant === "archive";
   const isTrash = variant === "trash";
+  const noteTags = Array.isArray(note.tags) ? note.tags : [];
+  const shownTags = noteTags.slice(0, 3);
+  const extraTags = noteTags.slice(3);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -380,6 +384,25 @@ export default function NoteCard({
         <h2 className="note-card__title">{note.title}</h2>
         <p className={`note-card__preview${isEmpty ? " note-card__preview--empty" : ""}`}>{preview}</p>
       </Link>
+
+      {noteTags.length > 0 ? (
+        <ul className="note-card__tags" aria-label={`Tags on ${note.title}`}>
+          {shownTags.map((tag) => (
+            <li className="tag-chip tag-chip--card" key={tag.id} title={tag.name}>
+              <span className={`tag-dot tag-dot--${tagTone(tag.id)}`} aria-hidden="true" />
+              <span className="tag-chip__label">{tag.name}</span>
+            </li>
+          ))}
+          {extraTags.length > 0 ? (
+            <li
+              className="tag-chip tag-chip--card tag-chip--more"
+              title={extraTags.map((tag) => tag.name).join(", ")}
+            >
+              +{extraTags.length}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
 
       <footer className="note-card__footer">
         {renderMeta()}

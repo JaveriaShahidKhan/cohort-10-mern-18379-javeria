@@ -5,6 +5,7 @@ import Alert from "../components/Alert";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Loader from "../components/Loader";
 import NoteEditor from "../components/NoteEditor";
+import TagSelector from "../components/TagSelector";
 import { apiErrorMessage } from "../api/axiosInstance";
 import {
   createNote,
@@ -16,7 +17,23 @@ import {
   trashNote,
   updateNote,
 } from "../api/notes.api";
+import { getTags } from "../api/tags.api";
 import { CATEGORIES, DEFAULT_CATEGORY } from "../constants/categories";
+
+function mergeTagLists(existing, incoming) {
+  const map = new Map((existing || []).map((tag) => [Number(tag.id), tag]));
+  for (const tag of incoming || []) {
+    if (tag?.id === undefined || tag?.id === null) continue;
+    const id = Number(tag.id);
+    const previous = map.get(id);
+    map.set(id, {
+      id,
+      name: tag.name,
+      noteCount: tag.noteCount !== undefined ? Number(tag.noteCount) : previous?.noteCount ?? 0,
+    });
+  }
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+}
 
 export default function NoteEditorPage() {
   const { id } = useParams();
@@ -33,6 +50,10 @@ export default function NoteEditorPage() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [category, setCategory] = useState(initialCategory);
+  const [availableTags, setAvailableTags] = useState([]);
+  const [selectedTagIds, setSelectedTagIds] = useState([]);
+  const [tagsLoading, setTagsLoading] = useState(true);
+  const [tagsError, setTagsError] = useState("");
   const [archivedAt, setArchivedAt] = useState(null);
   const [trashedAt, setTrashedAt] = useState(null);
   const [loading, setLoading] = useState(!isNew);
@@ -49,6 +70,28 @@ export default function NoteEditorPage() {
 
   const handleContentChange = useCallback((html) => setContent(html), []);
 
+  const loadTags = useCallback(async ({ signal } = {}) => {
+    setTagsLoading(true);
+    setTagsError("");
+    try {
+      const list = await getTags();
+      if (signal?.cancelled) return;
+      setAvailableTags((current) => mergeTagLists(current, Array.isArray(list) ? list : []));
+    } catch (requestError) {
+      if (!signal?.cancelled) setTagsError(apiErrorMessage(requestError));
+    } finally {
+      if (!signal?.cancelled) setTagsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const signal = { cancelled: false };
+    loadTags({ signal });
+    return () => {
+      signal.cancelled = true;
+    };
+  }, [loadTags]);
+
   const loadNote = useCallback(
     async ({ signal } = {}) => {
       if (isNew) return;
@@ -64,6 +107,9 @@ export default function NoteEditorPage() {
         setCategory(note.category || DEFAULT_CATEGORY);
         setArchivedAt(note.archivedAt || null);
         setTrashedAt(note.trashedAt || null);
+        const noteTags = Array.isArray(note.tags) ? note.tags : [];
+        setAvailableTags((current) => mergeTagLists(current, noteTags));
+        setSelectedTagIds(noteTags.map((tag) => Number(tag.id)));
         setError("");
         setActionError("");
         // Record the open once per view, but only for active notes: archived
@@ -104,9 +150,9 @@ export default function NoteEditorPage() {
     setSaving(true);
     try {
       if (isNew) {
-        await createNote({ title: title.trim(), content, category });
+        await createNote({ title: title.trim(), content, category, tagIds: selectedTagIds });
       } else {
-        await updateNote(id, { title: title.trim(), content, category });
+        await updateNote(id, { title: title.trim(), content, category, tagIds: selectedTagIds });
       }
       navigate("/", { replace: true, state: { flash: isNew ? "Note created" : "Note saved" } });
     } catch (requestError) {
@@ -296,6 +342,29 @@ export default function NoteEditorPage() {
             </option>
           ))}
         </select>
+
+        <label htmlFor="note-tags-input">Tags</label>
+        <TagSelector
+          inputId="note-tags-input"
+          tags={availableTags}
+          selectedTagIds={selectedTagIds}
+          onChange={setSelectedTagIds}
+          onTagsChange={(nextTags) => setAvailableTags((current) => mergeTagLists(current, nextTags))}
+          loading={tagsLoading}
+          loadError={tagsError}
+          disabled={busy || readOnly}
+          readOnly={readOnly}
+        />
+        {tagsError && !readOnly ? (
+          <button
+            type="button"
+            className="btn btn--ghost btn--small tag-selector__retry"
+            onClick={() => loadTags()}
+            disabled={tagsLoading}
+          >
+            Retry loading tags
+          </button>
+        ) : null}
 
         <label id="content-editor-label">Content</label>
         <NoteEditor value={content} onChange={handleContentChange} disabled={busy || readOnly} />

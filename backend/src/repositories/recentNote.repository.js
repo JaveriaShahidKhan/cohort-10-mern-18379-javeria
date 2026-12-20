@@ -2,7 +2,7 @@
 // records expire after 90 days, and only the 100 newest entries per user are
 // retained. Notes and users cascade-delete their activity rows.
 const { Op } = require("sequelize");
-const { Favorite, Note, RecentNote } = require("../models");
+const { Favorite, Note, RecentNote, Tag } = require("../models");
 
 const RETENTION_DAYS = 90;
 const MAX_ENTRIES_PER_USER = 100;
@@ -45,6 +45,12 @@ function findByUser(userId, { search, category } = {}) {
             required: false,
             where: { userId },
             attributes: ["id"],
+          },
+          {
+            model: Tag,
+            as: "tags",
+            attributes: ["id", "name"],
+            through: { attributes: [] },
           },
         ],
       },

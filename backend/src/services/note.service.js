@@ -8,6 +8,7 @@ const { CATEGORIES, DEFAULT_CATEGORY } = require("../constants/categories");
 const noteRepository = require("../repositories/note.repository");
 const favoriteRepository = require("../repositories/favorite.repository");
 const recentNoteRepository = require("../repositories/recentNote.repository");
+const tagRepository = require("../repositories/tag.repository");
 
 const ALLOWED_TAGS = [
   "p", "b", "i", "u", "strong", "em",
@@ -22,6 +23,47 @@ const SANITIZE_OPTIONS = {
 };
 
 const BULK_ACTIONS = ["archive", "unarchive", "trash", "restore", "delete"];
+const MAX_TAGS_PER_NOTE = 50;
+
+// tagIds is optional on note writes: omitted means "leave tags untouched" on
+// update and "no tags" on create. Empty array clears a note's tags.
+function normalizeTagIds(raw, { fromQuery = false } = {}) {
+  if (raw === undefined) return undefined;
+
+  let values;
+  if (fromQuery) {
+    if (raw === null || raw === "") return undefined;
+    const joined = Array.isArray(raw) ? raw.join(",") : String(raw);
+    if (!joined.trim()) return undefined;
+    values = joined.split(",").map((value) => value.trim()).filter(Boolean);
+    if (values.length === 0) return undefined;
+  } else {
+    if (!Array.isArray(raw)) throw AppError.badRequest("tagIds must be an array of positive tag ids");
+    values = raw;
+  }
+
+  const ids = [];
+  for (const value of values) {
+    const id = typeof value === "number" ? value : Number(value);
+    if (!Number.isInteger(id) || id < 1) {
+      throw AppError.badRequest("tagIds must contain positive integer ids");
+    }
+    if (!ids.includes(id)) ids.push(id);
+  }
+
+  if (ids.length > MAX_TAGS_PER_NOTE) {
+    throw AppError.badRequest(`tagIds can include at most ${MAX_TAGS_PER_NOTE} tags`);
+  }
+  return ids;
+}
+
+async function assertOwnedTags(userId, tagIds, options = {}) {
+  if (tagIds.length === 0) return;
+  const owned = await tagRepository.findByIdsForUser(tagIds, userId, options);
+  if (owned.length !== tagIds.length) {
+    throw AppError.notFound("One or more tags were not found");
+  }
+}
 
 function sanitizeContent(content) {
   return sanitizeHtml(content ?? "", SANITIZE_OPTIONS);
@@ -48,8 +90,15 @@ function isArchived(note) {
   return Boolean(note?.archivedAt);
 }
 
-function list(userId, { search, category } = {}) {
-  return noteRepository.findAllByUser(userId, search, category || undefined);
+async function list(userId, { search, category, tagIds } = {}) {
+  const parsedTagIds = normalizeTagIds(tagIds, { fromQuery: true });
+  if (!parsedTagIds || parsedTagIds.length === 0) {
+    return noteRepository.findAllByUser(userId, search, category || undefined);
+  }
+
+  // Filtering by another user's tag id is rejected rather than silently empty.
+  await assertOwnedTags(userId, parsedTagIds);
+  return noteRepository.findAllByUser(userId, search, category || undefined, parsedTagIds);
 }
 
 function listArchived(userId, { search, category } = {}) {
@@ -66,13 +115,27 @@ async function getOne(userId, id) {
   return note;
 }
 
-function create(userId, { title, content, category }) {
-  return noteRepository.create({
+async function create(userId, { title, content, category, tagIds }) {
+  const parsedTagIds = normalizeTagIds(tagIds);
+  const values = {
     userId,
     title: title.trim(),
     content: sanitizeContent(content),
     category: normalizeCategory(category),
+  };
+
+  if (!parsedTagIds || parsedTagIds.length === 0) {
+    return noteRepository.create(values);
+  }
+
+  const noteId = await noteRepository.withTransaction(async (transaction) => {
+    await assertOwnedTags(userId, parsedTagIds, { transaction });
+    const created = await noteRepository.create(values, { transaction });
+    await noteRepository.replaceTags(created.id, parsedTagIds, transaction);
+    return created.id;
   });
+
+  return getOne(userId, noteId);
 }
 
 async function update(userId, id, values) {
@@ -81,12 +144,21 @@ async function update(userId, id, values) {
   if (isArchived(note)) throw AppError.conflict("Unarchive this note before editing");
 
   const patch = {};
+  const parsedTagIds = normalizeTagIds(values.tagIds);
 
   if (values.title !== undefined) patch.title = values.title.trim();
   if (values.content !== undefined) patch.content = sanitizeContent(values.content);
   if (values.category !== undefined) patch.category = normalizeCategory(values.category);
 
-  return noteRepository.update(note, patch);
+  if (parsedTagIds === undefined) return noteRepository.update(note, patch);
+
+  await noteRepository.withTransaction(async (transaction) => {
+    await assertOwnedTags(userId, parsedTagIds, { transaction });
+    if (Object.keys(patch).length > 0) await noteRepository.update(note, patch, { transaction });
+    await noteRepository.replaceTags(note.id, parsedTagIds, transaction);
+  });
+
+  return getOne(userId, id);
 }
 
 async function trash(userId, id) {
@@ -273,6 +345,7 @@ module.exports = {
   list,
   listArchived,
   listTrash,
+  normalizeTagIds,
   getOne,
   getStats,
   create,

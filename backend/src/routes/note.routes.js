@@ -10,6 +10,23 @@ router.use(protect);
 
 const idRule = [param("id").isInt({ min: 1 }).withMessage("id must be a positive integer")];
 
+const tagIdsRules = [
+  body("tagIds")
+    .optional()
+    .isArray({ max: 50 })
+    .withMessage("tagIds must be an array of up to 50 tag ids")
+    .bail()
+    .custom((ids) => {
+      if (new Set(ids).size !== ids.length) throw new Error("tagIds must be unique");
+      for (const id of ids) {
+        if (typeof id !== "number" || !Number.isInteger(id) || id < 1) {
+          throw new Error("each tag id must be a positive integer");
+        }
+      }
+      return true;
+    }),
+];
+
 const createRules = [
   body("title")
     .exists({ values: "falsy" })
@@ -29,6 +46,7 @@ const createRules = [
     .bail()
     .isIn(CATEGORIES)
     .withMessage(`category must be one of: ${CATEGORIES.join(", ")}`),
+  ...tagIdsRules,
 ];
 
 const updateRules = [
@@ -49,9 +67,15 @@ const updateRules = [
     .bail()
     .isIn(CATEGORIES)
     .withMessage(`category must be one of: ${CATEGORIES.join(", ")}`),
+  ...tagIdsRules,
   body().custom((value) => {
-    if (value.title === undefined && value.content === undefined && value.category === undefined) {
-      throw new Error("provide at least one of: title, content, category");
+    if (
+      value.title === undefined &&
+      value.content === undefined &&
+      value.category === undefined &&
+      value.tagIds === undefined
+    ) {
+      throw new Error("provide at least one of: title, content, category, tagIds");
     }
     return true;
   }),
@@ -63,6 +87,18 @@ const searchRules = [
     .optional()
     .isIn(CATEGORIES)
     .withMessage(`category must be one of: ${CATEGORIES.join(", ")}`),
+  query("tagIds")
+    .optional({ values: "falsy" })
+    .isString()
+    .withMessage("tagIds must be a comma-separated list of positive integers")
+    .bail()
+    .matches(/^\d+(,\d+)*$/)
+    .withMessage("tagIds must be a comma-separated list of positive integers")
+    .bail()
+    .custom((value) => {
+      if (value.split(",").length > 50) throw new Error("tagIds can include at most 50 tags");
+      return true;
+    }),
 ];
 
 const pinRules = [

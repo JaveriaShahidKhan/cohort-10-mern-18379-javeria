@@ -77,15 +77,19 @@ success and `{ "success": false, "message": "..." }` on error.
 | POST | `/auth/signup` | no | register, 201, 409 on duplicate email |
 | POST | `/auth/login` | no | `{ token, user }`, 401 on bad credentials |
 | GET | `/auth/me` | yes | current user |
-| GET | `/notes` | yes | my active notes (excludes Archive and Trash), `?search=` / `?category=`; each note carries `isFavorite` |
+| GET | `/notes` | yes | my active notes (excludes Archive and Trash), `?search=` / `?category=` / `?tagIds=1,2` (comma-separated, any selected tag, unique results); each note carries `isFavorite` and `tags` |
+| GET | `/tags` | yes | my tags with active note counts, sorted by name; supports `?search=` |
+| POST | `/tags` | yes | create `{ name }`, 201; names normalized (trimmed, inner spaces collapsed); 409 on a case/spacing duplicate |
+| PATCH | `/tags/:id` | yes | rename `{ name }`; 409 on duplicate, 404 for another user's tag |
+| DELETE | `/tags/:id` | yes | delete a tag; removes its note assignments only, never the notes |
 | GET | `/notes/stats` | yes | `{ total, pinned, thisWeek }` for the signed-in user's active notes |
 | GET | `/notes/favorites` | yes | my active favorite notes, newest favorite first; supports `?search=` / `?category=` |
 | GET | `/notes/recent` | yes | my recently viewed active notes, newest view first, with `lastViewedAt`; supports `?search=` / `?category=` |
 | GET | `/notes/archive` | yes | my archived notes, newest archived first; supports `?search=` / `?category=` |
 | GET | `/notes/trash` | yes | my trashed notes, newest trashed first; supports `?search=` / `?category=` |
 | GET | `/notes/:id` | yes | one note (any state owned by me, so the editor can show archive/trash actions) |
-| POST | `/notes` | yes | create, 201 |
-| PUT | `/notes/:id` | yes | update title, content and/or category (active notes only; 409 when archived or trashed) |
+| POST | `/notes` | yes | create, 201; optional `tagIds: []` (owned tags only) |
+| PUT | `/notes/:id` | yes | update title, content, category and/or `tagIds` (active notes only; 409 when archived or trashed). Omitting `tagIds` keeps existing tags; `[]` clears them; another user's tag id is a 404 |
 | PATCH | `/notes/:id/pin` | yes | `{ pinned: true \| false }`, active notes only, returns updated note |
 | PATCH | `/notes/:id/favorite` | yes | `{ favorite: true \| false }`, active notes only, idempotent, returns updated note |
 | POST | `/notes/:id/view` | yes | record that I opened an active note; updates `lastViewedAt` for that note only |
@@ -129,13 +133,13 @@ backend/
   src/config/logger.js    Pino with redaction, pretty in development
   src/config/db.js        Sequelize connection, dialect options, boot retry
   src/config/migrate.js   versioned SQL migration runner (records schema_migrations)
-  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash columns and index
-  src/models/             User, Note, Favorite, RecentNote, PasswordResetToken, relations
+  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash + 004 tags/note_tags
+  src/models/             User, Note, Favorite, RecentNote, Tag, NoteTag, PasswordResetToken, relations
   src/middleware/         auth + validation + notFound + global error handler
   src/utils/              AppError, asyncHandler, sanitizeHtml
-  src/routes/             /api router: health, auth, notes (favorites/recent/archive/trash/bulk included)
-  src/repositories/       user, note, favorite and recent-note SQL, scoped by user_id
-  src/services/           auth, notes, favorites/recent activity, mail rules
+  src/routes/             /api router: health, auth, tags, notes (favorites/recent/archive/trash/bulk included)
+  src/repositories/       user, note, favorite, recent-note and tag SQL, scoped by user_id
+  src/services/           auth, notes, tags, favorites/recent activity, mail rules
   src/controllers/        thin request/response handlers
   src/app.js              Express app: logging, helmet, cors, routes, 404, errors
   src/server.js           connect, run migrations, listen, graceful shutdown
@@ -143,11 +147,11 @@ backend/
                           (services, controllers, repositories, migrations, middleware, utils)
   Dockerfile              node:22-slim, npm ci --omit=dev, non-root; copies src + migrations
 frontend/
-  src/api/                axios instance (token, 401 handling) + auth/notes clients
+  src/api/                axios instance (token, 401 handling) + auth/notes/tags clients
   src/context/            AuthContext: session, login, signup, logout
-  src/components/         Sidebar, ProtectedLayout, NoteCard, NoteCollectionPage, ManagedNotesPage, FiltersPanel, NoteEditor, dialogs
-  src/pages/              Login, Signup, Dashboard, AllNotes, Favorites, Recent, Archive, Trash, NoteEditorPage, Profile, NotFound
-  src/utils/              stripHtml, formatDate, noteFilters, sortNotes, sortRecentNotes, viewPreference
+  src/components/         Sidebar, ProtectedLayout, NoteCard, NoteCollectionPage, ManagedNotesPage, FiltersPanel, TagSelector, TagDialog, NoteEditor, dialogs
+  src/pages/              Login, Signup, Dashboard, AllNotes, Favorites, Recent, Tags, Archive, Trash, NoteEditorPage, Profile, NotFound
+  src/utils/              stripHtml, formatDate, noteFilters, sortNotes, sortRecentNotes, viewPreference, tagTone
   nginx.conf              SPA fallback + /api proxy
   Dockerfile              Vite build -> nginx:1.29-alpine
 ```
@@ -155,17 +159,25 @@ frontend/
 ## Checks
 
 ```bash
-npm --prefix backend test          # 192 Mocha specs, no database needed
+npm --prefix backend test          # Mocha specs, no database needed
 npm --prefix backend run coverage  # nyc: lcov.info + text summary
 npm --prefix backend run lint
 npm --prefix frontend test && npm --prefix frontend run lint && npm --prefix frontend run build
 ```
 
 Coverage today: 92.03% statements across the backend (controllers and middleware
-100%, services 93.26%, repositories 95.32%). The repositories and Sequelize
-models are stubbed with Sinon for unit tests, so the unit suite runs without
-MySQL; route tests use Supertest with stubbed services and a signed JWT. Live
-API and Playwright checks exercise the real stack separately.
+100%, services 93.26%, repositories 95.32%) — measured at the end of Phase 6.
+The repositories and Sequelize models are stubbed with Sinon for unit tests, so
+the unit suite runs without MySQL; route tests use Supertest with stubbed
+services and a signed JWT. Live API and Playwright checks exercise the real
+stack separately.
+
+Phase 7 (Tags & Advanced Organization) followed the fast-phase workflow: new
+focused tests (`backend/tests/services/tag.service.test.js`,
+`frontend/src/utils/noteFilters.test.js`) plus targeted Sidebar tests, lint,
+build, live API checks and Playwright flows were run. The complete backend and
+frontend suites and coverage were intentionally not re-run; run them in the
+comprehensive testing phase.
 
 Unit tests do not prove the flow: exercise the running stack before calling a
 change done.

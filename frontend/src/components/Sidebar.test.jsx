@@ -62,6 +62,7 @@ describe("Sidebar", () => {
     expect(within(sidebar).queryByLabelText("Recent (coming soon)")).not.toBeInTheDocument();
 
     const organization = within(sidebar).getByRole("navigation", { name: "Organization" });
+    expect(within(organization).getByRole("link", { name: "Tags" })).toHaveAttribute("href", "/tags");
     expect(within(organization).getByRole("link", { name: "Archive" })).toHaveAttribute("href", "/archive");
     expect(within(organization).getByRole("link", { name: "Trash" })).toHaveAttribute("href", "/trash");
     expect(within(organization).queryByText(/coming soon/i)).not.toBeInTheDocument();
@@ -227,6 +228,7 @@ describe("Sidebar", () => {
         "All Notes",
         "Favorites",
         "Recent",
+        "Tags",
         "Archive",
         "Trash",
         "AI Assistant — coming soon",

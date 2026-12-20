@@ -4,12 +4,16 @@ const defineUser = require("./user.model");
 const defineNote = require("./note.model");
 const defineFavorite = require("./favorite.model");
 const defineRecentNote = require("./recentNote.model");
+const defineTag = require("./tag.model");
+const defineNoteTag = require("./noteTag.model");
 const definePasswordResetToken = require("./passwordResetToken.model");
 
 const User = defineUser(sequelize);
 const Note = defineNote(sequelize);
 const Favorite = defineFavorite(sequelize);
 const RecentNote = defineRecentNote(sequelize);
+const Tag = defineTag(sequelize);
+const NoteTag = defineNoteTag(sequelize);
 const PasswordResetToken = definePasswordResetToken(sequelize);
 
 User.hasMany(Note, { foreignKey: "userId", as: "notes", onDelete: "CASCADE" });
@@ -28,6 +32,28 @@ RecentNote.belongsTo(User, { foreignKey: "userId", as: "user" });
 Note.hasMany(RecentNote, { foreignKey: "noteId", as: "recentNotes", onDelete: "CASCADE" });
 RecentNote.belongsTo(Note, { foreignKey: "noteId", as: "note", onDelete: "CASCADE" });
 
+User.hasMany(Tag, { foreignKey: "userId", as: "tags", onDelete: "CASCADE" });
+Tag.belongsTo(User, { foreignKey: "userId", as: "user" });
+
+Note.belongsToMany(Tag, {
+  through: NoteTag,
+  foreignKey: "noteId",
+  otherKey: "tagId",
+  as: "tags",
+  onDelete: "CASCADE",
+});
+Tag.belongsToMany(Note, {
+  through: NoteTag,
+  foreignKey: "tagId",
+  otherKey: "noteId",
+  as: "notes",
+  onDelete: "CASCADE",
+});
+Note.hasMany(NoteTag, { foreignKey: "noteId", as: "noteTags", onDelete: "CASCADE" });
+NoteTag.belongsTo(Note, { foreignKey: "noteId", as: "note", onDelete: "CASCADE" });
+Tag.hasMany(NoteTag, { foreignKey: "tagId", as: "noteTags", onDelete: "CASCADE" });
+NoteTag.belongsTo(Tag, { foreignKey: "tagId", as: "tag", onDelete: "CASCADE" });
+
 User.hasMany(PasswordResetToken, {
   foreignKey: "userId",
   as: "passwordResetTokens",
@@ -35,4 +61,13 @@ User.hasMany(PasswordResetToken, {
 });
 PasswordResetToken.belongsTo(User, { foreignKey: "userId", as: "user" });
 
-module.exports = { sequelize, User, Note, Favorite, RecentNote, PasswordResetToken };
+module.exports = {
+  sequelize,
+  User,
+  Note,
+  Favorite,
+  RecentNote,
+  Tag,
+  NoteTag,
+  PasswordResetToken,
+};
