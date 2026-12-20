@@ -68,8 +68,11 @@ describe("Sidebar", () => {
     expect(within(organization).queryByText(/coming soon/i)).not.toBeInTheDocument();
 
     const productivity = within(sidebar).getByRole("navigation", { name: "AI and productivity" });
+    expect(within(productivity).getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/calendar");
+    expect(within(productivity).getByRole("link", { name: "Reminders" })).toHaveAttribute("href", "/reminders");
+    expect(within(productivity).getByRole("link", { name: "Productivity" })).toHaveAttribute("href", "/productivity");
     expect(within(productivity).getByLabelText("AI Assistant (coming soon)")).toBeInTheDocument();
-    expect(within(productivity).getByLabelText("Reminders (coming soon)")).toBeInTheDocument();
+    expect(within(productivity).queryByLabelText("Reminders (coming soon)")).not.toBeInTheDocument();
 
     expect(within(sidebar).getByText("JK")).toBeInTheDocument();
     expect(within(sidebar).getByText("Javeria Shahid Khan")).toBeInTheDocument();

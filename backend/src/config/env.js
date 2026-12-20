@@ -88,6 +88,10 @@ function loadEnv() {
     bcryptSaltRounds: readInt("BCRYPT_SALT_ROUNDS", 10, { min: 4, max: 15 }),
     smtp,
     resetTokenTtlMinutes: readInt("RESET_TOKEN_TTL_MINUTES", 30, { min: 5, max: 1440 }),
+    reminderSchedulerIntervalMs: readInt("REMINDER_SCHEDULER_INTERVAL_MS", 60000, {
+      min: 1000,
+      max: 3600000,
+    }),
     db: {
       host: process.env.DB_HOST,
       port: readInt("DB_PORT", 3306),

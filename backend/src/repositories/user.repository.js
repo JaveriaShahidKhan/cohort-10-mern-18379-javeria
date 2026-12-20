@@ -17,4 +17,12 @@ module.exports = {
   updatePasswordHash(user, passwordHash) {
     return user.update({ passwordHash });
   },
+
+  updatePreferences(user, values) {
+    return user.update(values);
+  },
+
+  destroy(user) {
+    return user.destroy();
+  },
 };

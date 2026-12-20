@@ -82,6 +82,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       RESET_TOKEN_TTL_MINUTES: ${RESET_TOKEN_TTL_MINUTES:-30}
+      # Reminder scheduler checks for due/upcoming reminders in-process (ms).
+      # Delivery is in-app only; there is no closed-app push channel.
+      REMINDER_SCHEDULER_INTERVAL_MS: ${REMINDER_SCHEDULER_INTERVAL_MS:-60000}
       # Browser origin allowed by CORS - the host address, never localhost.
       CLIENT_URL: ${CLIENT_URL:-http://169.58.108.61:9200}
     depends_on:

@@ -3,9 +3,11 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   Archive,
   Bell,
+  CalendarDays,
   Clock3,
   FileText,
   LayoutDashboard,
+  ListTodo,
   LogOut,
   Menu,
   NotebookPen,
@@ -21,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import NotificationBell from "./NotificationBell";
 
 const SIDEBAR_STORAGE_KEY = "notes.sidebar.collapsed";
 const ICON_SIZE = 19;
@@ -39,8 +42,10 @@ const ORGANIZATION_ITEMS = [
 ];
 
 const PRODUCTIVITY_ITEMS = [
+  { to: "/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/reminders", label: "Reminders", icon: Bell },
+  { to: "/productivity", label: "Productivity", icon: ListTodo },
   { label: "AI Assistant", icon: Sparkles, soon: true },
-  { label: "Reminders", icon: Bell, soon: true },
 ];
 
 function readCollapsedPreference() {
@@ -166,9 +171,21 @@ function SidebarBody({ user, collapsed, onNavigate, onLogout }) {
 
         <nav className="sidebar__section" aria-label="AI and productivity">
           <p className="sidebar__heading">AI &amp; Productivity</p>
-          {PRODUCTIVITY_ITEMS.map((item) => (
-            <SidebarSoon key={item.label} icon={item.icon} label={item.label} collapsed={collapsed} />
-          ))}
+          {PRODUCTIVITY_ITEMS.map((item) =>
+            item.soon ? (
+              <SidebarSoon key={item.label} icon={item.icon} label={item.label} collapsed={collapsed} />
+            ) : (
+              <SidebarLink
+                key={item.label}
+                to={item.to}
+                end
+                icon={item.icon}
+                label={item.label}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+              />
+            ),
+          )}
         </nav>
       </div>
 
@@ -300,6 +317,7 @@ export default function Sidebar() {
         <Link className="mobile-header__brand" to="/" aria-label="Notes">
           Notes
         </Link>
+        <NotificationBell className="mobile-header__bell" />
       </header>
 
       <aside
@@ -312,20 +330,23 @@ export default function Sidebar() {
             <NotebookPen size={22} className="sidebar__brand-icon" aria-hidden="true" />
             <span className="sidebar__brand-name">Notes</span>
           </Link>
-          <button
-            type="button"
-            className="sidebar__collapse"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!collapsed}
-            aria-controls="app-sidebar"
-            onClick={() => setCollapsed((current) => !current)}
-          >
-            {collapsed ? (
-              <PanelLeftOpen size={19} aria-hidden="true" />
-            ) : (
-              <PanelLeftClose size={19} aria-hidden="true" />
-            )}
-          </button>
+          <div className="sidebar__top-actions">
+            <NotificationBell />
+            <button
+              type="button"
+              className="sidebar__collapse"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+              aria-controls="app-sidebar"
+              onClick={() => setCollapsed((current) => !current)}
+            >
+              {collapsed ? (
+                <PanelLeftOpen size={19} aria-hidden="true" />
+              ) : (
+                <PanelLeftClose size={19} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
 
         <SidebarBody user={user} collapsed={collapsed} onNavigate={undefined} onLogout={handleLogout} />
