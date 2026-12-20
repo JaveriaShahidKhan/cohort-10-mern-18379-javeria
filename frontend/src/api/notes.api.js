@@ -85,6 +85,24 @@ export async function bulkNotes(action, ids) {
   return response.data.data;
 }
 
+const MAX_IMPORT_NOTES = 500;
+const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
+
+// Export returns a JSON blob response so the browser can trigger a download
+// without putting the bearer token in a URL. Import sends only the notes array;
+// the backend owns validation, sanitisation and ownership assignment.
+export async function exportNotes() {
+  const response = await api.get("/notes/export", { responseType: "blob" });
+  return response;
+}
+
+export async function importNotes({ notes }) {
+  const response = await api.post("/notes/import", { notes });
+  return response.data.data;
+}
+
+export { MAX_IMPORT_NOTES, MAX_IMPORT_FILE_BYTES };
+
 export async function getNotesStats() {
   const response = await api.get("/notes/stats");
   return response.data.data.stats;

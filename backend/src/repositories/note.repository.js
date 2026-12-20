@@ -107,6 +107,19 @@ async function countByUser(userId) {
   return { total, pinned, thisWeek };
 }
 
+// Export reads every note state for the authenticated user, including archived
+// and trashed notes, plus tag names. It never includes ownership or secrets.
+function findAllByUserForExport(userId) {
+  return Note.findAll({
+    where: { userId },
+    include: [tagsInclude()],
+    order: [
+      ["createdAt", "ASC"],
+      ["id", "ASC"],
+    ],
+  });
+}
+
 function create(values, options) {
   return Note.create(values, options);
 }
@@ -217,6 +230,7 @@ module.exports = {
   findTrashedByUser,
   findOneByUser,
   countByUser,
+  findAllByUserForExport,
   create,
   update,
   replaceTags,

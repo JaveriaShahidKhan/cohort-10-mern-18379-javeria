@@ -24,6 +24,12 @@ module.exports = (sequelize) => {
         allowNull: false,
         field: "password_hash",
       },
+      aiSuggestionsEnabled: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+        field: "ai_suggestions_enabled",
+      },
     },
     { tableName: "users" },
   );
@@ -32,6 +38,7 @@ module.exports = (sequelize) => {
   User.prototype.toJSON = function toJSON() {
     const values = { ...this.get() };
     delete values.passwordHash;
+    values.aiSuggestionsEnabled = Boolean(values.aiSuggestionsEnabled);
     return values;
   };
 

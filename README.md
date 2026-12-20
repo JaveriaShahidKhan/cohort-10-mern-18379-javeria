@@ -76,7 +76,11 @@ success and `{ "success": false, "message": "..." }` on error.
 | GET | `/health` | no | `{"success":true,"message":"OK"}` |
 | POST | `/auth/signup` | no | register, 201, 409 on duplicate email |
 | POST | `/auth/login` | no | `{ token, user }`, 401 on bad credentials |
-| GET | `/auth/me` | yes | current user |
+| GET | `/auth/me` | yes | current user, including `aiSuggestionsEnabled` |
+| PATCH | `/auth/me` | yes | update `{ name, email }`; email normalised, 409 on duplicate; returns safe user |
+| PATCH | `/auth/preferences` | yes | update `{ aiSuggestionsEnabled: boolean }`; stored for the user, default false |
+| PATCH | `/auth/password` | yes | `{ currentPassword, newPassword }`; verifies current, hashes new (min 8 chars, letter + number); never returns hashes |
+| DELETE | `/auth/me` | yes | `{ password }` confirmation; deletes the account and cascades notes/tags/favorites/preferences; existing tokens fail with 401 |
 | GET | `/notes` | yes | my active notes (excludes Archive and Trash), `?search=` / `?category=` / `?tagIds=1,2` (comma-separated, any selected tag, unique results); each note carries `isFavorite` and `tags` |
 | GET | `/tags` | yes | my tags with active note counts, sorted by name; supports `?search=` |
 | POST | `/tags` | yes | create `{ name }`, 201; names normalized (trimmed, inner spaces collapsed); 409 on a case/spacing duplicate |
@@ -100,6 +104,8 @@ success and `{ "success": false, "message": "..." }` on error.
 | DELETE | `/notes/:id/permanent` | yes | permanently delete a note in Trash; 409 for active or archived notes |
 | DELETE | `/notes/trash` | yes | empty my Trash; returns `{ deletedCount }` |
 | POST | `/notes/bulk` | yes | `{ action, ids }` with action `archive`, `unarchive`, `trash`, `restore` or `delete`; one atomic transaction, max 100 unique ids |
+| GET | `/notes/export` | yes | downloadable JSON attachment of the signed-in user's own notes (all states) + tag names; no ids, ownership or secrets |
+| POST | `/notes/import` | yes | JSON `{ notes: [...] }` (or array), max 500 notes / 2 MB; per-note validation, HTML sanitisation, tags recreated for the current user; returns `importedCount`, `failedCount`, `totalCount`, `errors` |
 
 Signup and login are rate limited to 20 requests per 15 minutes per IP. Note
 content is sanitised on the server (allow-list: `p b i u strong em ul ol li h1-h3
@@ -133,8 +139,8 @@ backend/
   src/config/logger.js    Pino with redaction, pretty in development
   src/config/db.js        Sequelize connection, dialect options, boot retry
   src/config/migrate.js   versioned SQL migration runner (records schema_migrations)
-  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash + 004 tags/note_tags
-  src/models/             User, Note, Favorite, RecentNote, Tag, NoteTag, PasswordResetToken, relations
+  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash + 004 tags/note_tags + 006 profile preferences
+  src/models/             User (incl. aiSuggestionsEnabled), Note, Favorite, RecentNote, Tag, NoteTag, PasswordResetToken, relations
   src/middleware/         auth + validation + notFound + global error handler
   src/utils/              AppError, asyncHandler, sanitizeHtml
   src/routes/             /api router: health, auth, tags, notes (favorites/recent/archive/trash/bulk included)
@@ -147,11 +153,11 @@ backend/
                           (services, controllers, repositories, migrations, middleware, utils)
   Dockerfile              node:22-slim, npm ci --omit=dev, non-root; copies src + migrations
 frontend/
-  src/api/                axios instance (token, 401 handling) + auth/notes/tags clients
-  src/context/            AuthContext: session, login, signup, logout
-  src/components/         Sidebar, ProtectedLayout, NoteCard, NoteCollectionPage, ManagedNotesPage, FiltersPanel, TagSelector, TagDialog, NoteEditor, dialogs
-  src/pages/              Login, Signup, Dashboard, AllNotes, Favorites, Recent, Tags, Archive, Trash, NoteEditorPage, Profile, NotFound
-  src/utils/              stripHtml, formatDate, noteFilters, sortNotes, sortRecentNotes, viewPreference, tagTone
+  src/api/                axios instance (token, 401 handling) + auth/notes/tags clients (export/import in notes client)
+  src/context/            AuthContext: session, login, signup, logout, updateUser
+  src/components/         Sidebar, ProtectedLayout, AppHeader, HeaderActions, ThemeToggle, ProfileDialogs, NoteCard, NoteCollectionPage, ManagedNotesPage, FiltersPanel, TagSelector, TagDialog, NoteEditor, dialogs
+  src/pages/              Login, Signup, Dashboard, AllNotes, Favorites, Recent, Tags, Archive, Trash, NoteEditorPage, Profile (Account & Preferences), NotFound
+  src/utils/              stripHtml, formatDate, noteFilters, sortNotes, sortRecentNotes, viewPreference, tagTone, theme
   nginx.conf              SPA fallback + /api proxy
   Dockerfile              Vite build -> nginx:1.29-alpine
 ```
@@ -181,6 +187,12 @@ comprehensive testing phase.
 
 Unit tests do not prove the flow: exercise the running stack before calling a
 change done.
+
+Profile, Settings & Global Header (Task 2) also used the fast-phase workflow:
+targeted backend tests (`tests/services/profile.service.test.js` + migration list),
+targeted frontend tests (`HeaderActions.test.jsx`, `theme.test.js`, existing
+Sidebar/ProtectedLayout tests), lint, build, live API checks (43) and Playwright
+account/export/import/header flows (68). The complete suites were not re-run.
 
 ## Configuration
 

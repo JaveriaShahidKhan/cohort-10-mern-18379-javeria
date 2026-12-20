@@ -32,6 +32,10 @@ function toHttpError(error) {
     return { statusCode: 400, message: "Request body is not valid JSON" };
   }
 
+  if (error.type === "entity.too.large" || error.status === 413) {
+    return { statusCode: 413, message: "Request body is too large (maximum 2 MB)" };
+  }
+
   return { statusCode: 500, message: "Something went wrong" };
 }
 

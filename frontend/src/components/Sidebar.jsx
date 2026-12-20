@@ -225,6 +225,16 @@ export default function Sidebar() {
     persistCollapsedPreference(collapsed);
   }, [collapsed]);
 
+  // The global AppHeader owns the visible mobile hamburger; it asks the sidebar
+  // to open its drawer through this app-level event so state stays in one place.
+  useEffect(() => {
+    function openDrawer() {
+      setDrawerOpen(true);
+    }
+    window.addEventListener("app:open-navigation", openDrawer);
+    return () => window.removeEventListener("app:open-navigation", openDrawer);
+  }, []);
+
   // Mobile drawer: lock background scrolling, move focus inside, close on
   // Escape, keep Tab inside the panel, and restore focus when it closes.
   useEffect(() => {

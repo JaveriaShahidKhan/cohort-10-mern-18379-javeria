@@ -9,6 +9,7 @@ const noteRepository = require("../repositories/note.repository");
 const favoriteRepository = require("../repositories/favorite.repository");
 const recentNoteRepository = require("../repositories/recentNote.repository");
 const tagRepository = require("../repositories/tag.repository");
+const { normalizeTagName } = require("./tag.service");
 
 const ALLOWED_TAGS = [
   "p", "b", "i", "u", "strong", "em",
@@ -24,6 +25,8 @@ const SANITIZE_OPTIONS = {
 
 const BULK_ACTIONS = ["archive", "unarchive", "trash", "restore", "delete"];
 const MAX_TAGS_PER_NOTE = 50;
+const MAX_IMPORT_NOTES = 500;
+const MAX_IMPORT_TAGS_PER_NOTE = 50;
 
 // tagIds is optional on note writes: omitted means "leave tags untouched" on
 // update and "no tags" on create. Empty array clears a note's tags.
@@ -341,6 +344,173 @@ async function recordView(userId, id) {
   return { noteId: id, lastViewedAt: view.viewedAt };
 }
 
+// Export is a portable JSON snapshot of the authenticated user's own notes and
+// tag names. It intentionally omits ids, user_id and account fields. Archived
+// and trashed notes are included; importing always creates new active notes.
+async function exportNotes(userId) {
+  const rows = await noteRepository.findAllByUserForExport(userId);
+
+  const notes = rows.map((row) => {
+    const note = typeof row.toJSON === "function" ? row.toJSON() : { ...row };
+    return {
+      title: note.title,
+      content: note.content ?? "",
+      category: note.category,
+      pinned: Boolean(note.pinned),
+      tags: (note.tags || []).map((tag) => tag.name),
+      createdAt: note.createdAt,
+      updatedAt: note.updatedAt,
+      archivedAt: note.archivedAt ?? null,
+      trashedAt: note.trashedAt ?? null,
+    };
+  });
+
+  return {
+    app: "Notemind",
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    noteCount: notes.length,
+    notes,
+  };
+}
+
+function parseImportNotes(payload) {
+  let rawNotes;
+  if (Array.isArray(payload)) rawNotes = payload;
+  else if (payload && typeof payload === "object" && Array.isArray(payload.notes)) rawNotes = payload.notes;
+  else throw AppError.badRequest("JSON must contain a notes array");
+
+  if (rawNotes.length > MAX_IMPORT_NOTES) {
+    throw AppError.badRequest(`You can import at most ${MAX_IMPORT_NOTES} notes at a time`);
+  }
+  return rawNotes;
+}
+
+function validateImportNote(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { error: "Note must be an object" };
+  }
+
+  const errors = [];
+  let title;
+  if (typeof raw.title !== "string" || !raw.title.trim()) {
+    errors.push("title is required");
+  } else if (raw.title.trim().length > 200) {
+    errors.push("title must be 1 to 200 characters");
+  } else {
+    title = raw.title.trim();
+  }
+
+  let content = "";
+  if (raw.content !== undefined && raw.content !== null) {
+    if (typeof raw.content !== "string") errors.push("content must be text");
+    else content = sanitizeContent(raw.content);
+  }
+
+  let category = DEFAULT_CATEGORY;
+  if (raw.category !== undefined && raw.category !== null && raw.category !== "") {
+    if (typeof raw.category !== "string" || !CATEGORIES.includes(raw.category)) {
+      errors.push(`category must be one of: ${CATEGORIES.join(", ")}`);
+    } else {
+      category = raw.category;
+    }
+  }
+
+  let pinned = false;
+  if (raw.pinned !== undefined) {
+    if (typeof raw.pinned !== "boolean") errors.push("pinned must be true or false");
+    else pinned = raw.pinned;
+  }
+
+  const tagNames = [];
+  const seenTags = new Set();
+  if (raw.tags !== undefined) {
+    if (!Array.isArray(raw.tags)) {
+      errors.push("tags must be an array of tag names");
+    } else if (raw.tags.length > MAX_IMPORT_TAGS_PER_NOTE) {
+      errors.push(`a note can include at most ${MAX_IMPORT_TAGS_PER_NOTE} tags`);
+    } else {
+      for (const rawTag of raw.tags) {
+        try {
+          const parsed = normalizeTagName(rawTag);
+          if (!seenTags.has(parsed.normalizedName)) {
+            seenTags.add(parsed.normalizedName);
+            tagNames.push(parsed.name);
+          }
+        } catch (error) {
+          errors.push(error.message || "invalid tag");
+          break;
+        }
+      }
+    }
+  }
+
+  if (errors.length > 0) return { error: errors.join("; ") };
+  return { value: { title, content, category, pinned, tagNames } };
+}
+
+// Every valid note is created for the authenticated user as a new note; ids,
+// userId and other ownership fields in the uploaded JSON are ignored. Invalid
+// items are reported per index while valid items are inserted in one transaction.
+async function importNotes(userId, payload) {
+  const rawNotes = parseImportNotes(payload);
+  const valid = [];
+  const errors = [];
+
+  rawNotes.forEach((raw, index) => {
+    const result = validateImportNote(raw);
+    if (result.error) errors.push({ index, message: result.error });
+    else valid.push({ index, ...result.value });
+  });
+
+  if (valid.length > 0) {
+    await noteRepository.withTransaction(async (transaction) => {
+      const tagCache = new Map();
+
+      for (const item of valid) {
+        const note = await noteRepository.create(
+          {
+            userId,
+            title: item.title,
+            content: item.content,
+            category: item.category,
+            pinned: item.pinned,
+          },
+          { transaction },
+        );
+
+        const tagIds = [];
+        for (const name of item.tagNames) {
+          const normalizedName = name.toLowerCase();
+          let tag = tagCache.get(normalizedName);
+          if (!tag) {
+            tag = await tagRepository.findByNormalizedName(userId, normalizedName, { transaction });
+            if (!tag) {
+              tag = await tagRepository.create(
+                { userId, name, normalizedName },
+                { transaction },
+              );
+            }
+            tagCache.set(normalizedName, tag);
+          }
+          if (!tagIds.includes(tag.id)) tagIds.push(tag.id);
+        }
+
+        if (tagIds.length > 0) {
+          await noteRepository.replaceTags(note.id, tagIds, transaction);
+        }
+      }
+    });
+  }
+
+  return {
+    importedCount: valid.length,
+    failedCount: errors.length,
+    totalCount: rawNotes.length,
+    errors,
+  };
+}
+
 module.exports = {
   list,
   listArchived,
@@ -362,6 +532,8 @@ module.exports = {
   setFavorite,
   listRecent,
   recordView,
+  exportNotes,
+  importNotes,
   sanitizeContent,
   BULK_ACTIONS,
 };

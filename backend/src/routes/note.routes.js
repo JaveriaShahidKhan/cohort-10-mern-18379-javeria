@@ -160,6 +160,8 @@ const bulkRules = [
 // an id and id validation rejects them.
 router.get("/", validate(searchRules), noteController.list);
 router.get("/stats", noteController.stats);
+router.get("/export", noteController.exportNotes);
+router.post("/import", noteController.importNotes);
 router.get("/favorites", validate(searchRules), noteController.favorites);
 router.get("/recent", validate(searchRules), noteController.recent);
 router.get("/archive", validate(searchRules), noteController.archived);

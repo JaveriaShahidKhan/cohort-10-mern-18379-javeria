@@ -47,6 +47,96 @@ async function getCurrentUser(userId) {
   return user.toJSON();
 }
 
+// Update the safe profile fields only. Email is normalised here as well as by
+// the route validator so direct service callers cannot bypass uniqueness.
+async function updateProfile(userId, { name, email } = {}) {
+  const user = await userRepository.findById(userId);
+  if (!user) throw AppError.unauthorized("This account no longer exists");
+
+  const patch = {};
+
+  if (name !== undefined) {
+    if (typeof name !== "string") throw AppError.badRequest("name must be text");
+    const trimmed = name.trim();
+    if (trimmed.length < 2 || trimmed.length > 100) {
+      throw AppError.badRequest("name must be 2 to 100 characters");
+    }
+    patch.name = trimmed;
+  }
+
+  if (email !== undefined) {
+    if (typeof email !== "string") throw AppError.badRequest("email must be text");
+    const normalized = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) || normalized.length > 150) {
+      throw AppError.badRequest("email must be a valid address");
+    }
+    const existing = await userRepository.findByEmail(normalized);
+    if (existing && Number(existing.id) !== Number(user.id)) {
+      throw AppError.conflict("That email is already registered");
+    }
+    patch.email = normalized;
+  }
+
+  if (Object.keys(patch).length === 0) {
+    throw AppError.badRequest("provide at least one of: name, email");
+  }
+
+  const updated = (await userRepository.updateProfile(user, patch)) || user;
+  return updated.toJSON();
+}
+
+async function changePassword(userId, { currentPassword, newPassword } = {}) {
+  const user = await userRepository.findById(userId);
+  if (!user) throw AppError.unauthorized("This account no longer exists");
+
+  if (typeof currentPassword !== "string" || !currentPassword) {
+    throw AppError.badRequest("currentPassword is required");
+  }
+  if (typeof newPassword !== "string" || newPassword.length < 8) {
+    throw AppError.badRequest("newPassword must be at least 8 characters");
+  }
+
+  const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!matches) throw AppError.badRequest("Current password is incorrect");
+
+  const passwordHash = await bcrypt.hash(newPassword, env.bcryptSaltRounds);
+  await userRepository.updatePasswordHash(user, passwordHash);
+  // A password change invalidates any outstanding reset links.
+  await passwordResetTokenRepository.invalidateActiveForUser(user.id);
+  return { updated: true };
+}
+
+// Account deletion relies on the ON DELETE CASCADE foreign keys (notes, tags,
+// note_tags, favorites, recent_notes, password_reset_tokens). The user row is
+// removed last; because protect() loads the user on every request, the deleted
+// account's existing JWTs immediately fail with 401.
+async function deleteAccount(userId, { password } = {}) {
+  const user = await userRepository.findById(userId);
+  if (!user) throw AppError.unauthorized("This account no longer exists");
+
+  if (typeof password !== "string" || !password) {
+    throw AppError.badRequest("password is required");
+  }
+
+  const matches = await bcrypt.compare(password, user.passwordHash);
+  if (!matches) throw AppError.badRequest("Password is incorrect");
+
+  await userRepository.destroy(user);
+  return { deleted: true };
+}
+
+async function updatePreferences(userId, { aiSuggestionsEnabled } = {}) {
+  const user = await userRepository.findById(userId);
+  if (!user) throw AppError.unauthorized("This account no longer exists");
+
+  if (typeof aiSuggestionsEnabled !== "boolean") {
+    throw AppError.badRequest("aiSuggestionsEnabled must be true or false");
+  }
+
+  const updated = (await userRepository.updatePreferences(user, { aiSuggestionsEnabled })) || user;
+  return updated.toJSON();
+}
+
 function hashResetToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
@@ -111,6 +201,10 @@ module.exports = {
   signup,
   login,
   getCurrentUser,
+  updateProfile,
+  changePassword,
+  deleteAccount,
+  updatePreferences,
   requestPasswordReset,
   resetPassword,
   hashResetToken,

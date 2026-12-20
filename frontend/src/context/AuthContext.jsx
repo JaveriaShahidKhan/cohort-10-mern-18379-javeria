@@ -36,6 +36,14 @@ export function AuthProvider({ children }) {
     setUser(nextUser);
   }, []);
 
+  // Profile changes (name, email, AI preference) return the safe user object;
+  // keep the stored session user in sync without touching the token.
+  const updateUser = useCallback((nextUser) => {
+    if (!nextUser) return;
+    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    setUser(nextUser);
+  }, []);
+
   // On load, a stored token is only trusted once the API confirms it.
   useEffect(() => {
     if (!token) {
@@ -96,8 +104,8 @@ export function AuthProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ user, token, loading, login, signup, logout: clearSession }),
-    [user, token, loading, login, signup, clearSession],
+    () => ({ user, token, loading, login, signup, logout: clearSession, updateUser }),
+    [user, token, loading, login, signup, clearSession, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
