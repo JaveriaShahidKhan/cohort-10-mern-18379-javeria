@@ -15,6 +15,7 @@ import Recent from "./pages/Recent";
 import ResetPassword from "./pages/ResetPassword";
 import Signup from "./pages/Signup";
 import Trash from "./pages/Trash";
+import Tags from "./pages/Tags";
 
 // The editor pulls in TipTap, so it is only downloaded when a note is opened.
 const NoteEditorPage = lazy(() => import("./pages/NoteEditorPage"));
@@ -35,6 +36,7 @@ export default function App() {
               <Route path="/notes" element={<AllNotes />} />
               <Route path="/favorites" element={<Favorites />} />
               <Route path="/recent" element={<Recent />} />
+              <Route path="/tags" element={<Tags />} />
               <Route path="/archive" element={<Archive />} />
               <Route path="/trash" element={<Trash />} />
               <Route path="/profile" element={<Profile />} />

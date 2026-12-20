@@ -14,6 +14,10 @@ vi.mock("../api/notes.api", () => ({
   setNoteFavorite: vi.fn(),
 }));
 
+vi.mock("../api/tags.api", () => ({
+  getTags: vi.fn().mockResolvedValue([]),
+}));
+
 import { bulkNotes, getNotes, setNoteArchived, setNoteFavorite, setNotePinned, trashNote } from "../api/notes.api";
 
 const longBody = `${"lorem ipsum ".repeat(20)}needleword`;

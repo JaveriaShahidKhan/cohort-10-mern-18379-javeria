@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Save, Trash2, X } from "lucide-react";
 import { CATEGORIES } from "../constants/categories";
 import {
@@ -57,9 +58,13 @@ function persistSavedSearches(list) {
   }
 }
 
-function summarizeFilters(filters) {
-  const chips = getActiveFilterChips(filters);
+function summarizeFilters(filters, tags) {
+  const chips = getActiveFilterChips(filters, tags);
   return chips.length > 0 ? chips.map((chip) => chip.label).join(" · ") : "No filters";
+}
+
+function tagTone(tagId) {
+  return Math.abs(Number(tagId) || 0) % 4;
 }
 
 function calculatePosition(anchor) {
@@ -94,6 +99,9 @@ function calculatePosition(anchor) {
 export default function FiltersPanel({
   anchorRef = null,
   appliedFilters = DEFAULT_FILTERS,
+  tags = [],
+  tagsLoading = false,
+  tagsError = "",
   onClose = () => {},
   onApply = () => {},
   onClearAll = () => {},
@@ -186,11 +194,21 @@ export default function FiltersPanel({
 
   const dateErrors = useMemo(() => getDateErrors(draftFilters), [draftFilters]);
   const hasDateErrors = Boolean(dateErrors.created || dateErrors.edited);
-  const activeChips = useMemo(() => getActiveFilterChips(appliedFilters), [appliedFilters]);
+  const activeChips = useMemo(() => getActiveFilterChips(appliedFilters, tags), [appliedFilters, tags]);
   const canSaveSearch = savedSearchName.trim().length > 0 && !hasDateErrors;
 
   function updateFilter(key, value) {
     setDraftFilters((current) => ({ ...current, [key]: value }));
+  }
+
+  function toggleDraftTag(tagId) {
+    setDraftFilters((current) => {
+      const selected = current.tagIds.includes(tagId);
+      const nextIds = selected
+        ? current.tagIds.filter((id) => id !== tagId)
+        : [...current.tagIds, tagId];
+      return { ...current, tagIds: normalizeFilters({ ...current, tagIds: nextIds }).tagIds };
+    });
   }
 
   function handleApply() {
@@ -321,7 +339,7 @@ export default function FiltersPanel({
                       onClick={() => handleApplySavedSearch(preset)}
                     >
                       <span className="saved-search__name">{preset.name}</span>
-                      <span className="saved-search__summary">{summarizeFilters(preset.filters)}</span>
+                      <span className="saved-search__summary">{summarizeFilters(preset.filters, tags)}</span>
                     </button>
                     <button
                       type="button"
@@ -376,8 +394,44 @@ export default function FiltersPanel({
           </section>
 
           <section className="filters-section" aria-labelledby="filters-tags-title">
-            <h3 id="filters-tags-title">Tags</h3>
-            <p className="filters-popover__empty">No tags yet</p>
+            <div className="filters-section__head">
+              <h3 id="filters-tags-title">Tags</h3>
+              <Link
+                className="filters-manage-link"
+                to="/tags"
+                onClick={() => onCloseRef.current()}
+              >
+                Manage
+              </Link>
+            </div>
+            {tagsLoading ? (
+              <p className="filters-popover__empty">Loading tags...</p>
+            ) : tagsError ? (
+              <p className="filters-popover__empty">Could not load tags</p>
+            ) : tags.length > 0 ? (
+              <div className="filters-tags" role="group" aria-label="Filter by tags">
+                {tags.map((tag) => {
+                  const active = draftFilters.tagIds.includes(Number(tag.id));
+                  return (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      className={`filter-tag${active ? " filter-tag--active" : ""}`}
+                      aria-pressed={active}
+                      onClick={() => toggleDraftTag(Number(tag.id))}
+                    >
+                      <span className={`tag-dot tag-dot--${tagTone(tag.id)}`} aria-hidden="true" />
+                      <span className="filter-tag__name">{tag.name}</span>
+                      {Number(tag.noteCount) > 0 ? (
+                        <span className="filter-tag__count">{tag.noteCount}</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="filters-popover__empty">No tags yet</p>
+            )}
           </section>
 
           <section className="filters-section" aria-labelledby="filters-dates-title">

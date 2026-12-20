@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Archive,
   Filter,
@@ -20,6 +20,7 @@ import Loader from "../components/Loader";
 import NoteCard from "../components/NoteCard";
 import { apiErrorMessage } from "../api/axiosInstance";
 import { bulkNotes, getNotes, setNoteArchived, setNoteFavorite, setNotePinned, trashNote } from "../api/notes.api";
+import { getTags } from "../api/tags.api";
 import { sortNotesBy } from "../utils/sortNotes";
 import { NOTE_SORT_OPTIONS, persistView, readStoredView } from "../utils/viewPreference";
 import {
@@ -28,6 +29,7 @@ import {
   filterNotes,
   getActiveFilterChips,
   normalizeFilters,
+  parseTagIdsParam,
   removeFilterFrom,
 } from "../utils/noteFilters";
 
@@ -36,14 +38,23 @@ const FLASH_DURATION_MS = 4000;
 const SORT_OPTIONS = NOTE_SORT_OPTIONS;
 
 export default function AllNotes() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlTagKey = searchParams.get("tagIds") || "";
+  const urlTagIds = useMemo(() => parseTagIdsParam(urlTagKey), [urlTagKey]);
+
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [availableTags, setAvailableTags] = useState([]);
+  const [tagsLoading, setTagsLoading] = useState(true);
+  const [tagsLoadError, setTagsLoadError] = useState("");
 
   const [search, setSearch] = useState("");
-  const [appliedFilters, setAppliedFilters] = useState(() => ({ ...DEFAULT_FILTERS }));
+  const [appliedFilters, setAppliedFilters] = useState(() =>
+    normalizeFilters({ tagIds: parseTagIdsParam(urlTagKey) }),
+  );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortBy, setSortBy] = useState("oldest");
   const [view, setView] = useState(() => readStoredView(VIEW_STORAGE_KEY));
@@ -88,6 +99,45 @@ export default function AllNotes() {
       signal.cancelled = true;
     };
   }, [loadNotes, reloadKey]);
+
+  useEffect(() => {
+    const signal = { cancelled: false };
+    setTagsLoading(true);
+    setTagsLoadError("");
+    getTags()
+      .then((list) => {
+        if (!signal.cancelled) setAvailableTags(Array.isArray(list) ? list : []);
+      })
+      .catch((requestError) => {
+        if (!signal.cancelled) {
+          setAvailableTags([]);
+          setTagsLoadError(apiErrorMessage(requestError));
+        }
+      })
+      .finally(() => {
+        if (!signal.cancelled) setTagsLoading(false);
+      });
+    return () => {
+      signal.cancelled = true;
+    };
+  }, [reloadKey]);
+
+  // Tag links (for example from the Tags page) carry ?tagIds=1,2. Keep the
+  // applied filter in sync without refetching the notes.
+  useEffect(() => {
+    setAppliedFilters((current) => {
+      if (current.tagIds.join(",") === urlTagIds.join(",")) return current;
+      return { ...current, tagIds: urlTagIds };
+    });
+  }, [urlTagIds]);
+
+  function syncTagIdsInUrl(nextTagIds) {
+    if ((searchParams.get("tagIds") || "") === nextTagIds.join(",")) return;
+    const next = new URLSearchParams(searchParams);
+    if (nextTagIds.length > 0) next.set("tagIds", nextTagIds.join(","));
+    else next.delete("tagIds");
+    setSearchParams(next, { replace: true });
+  }
 
   useEffect(() => {
     persistView(VIEW_STORAGE_KEY, view);
@@ -151,20 +201,26 @@ export default function AllNotes() {
 
   function clearFilters() {
     setSearch("");
-    setAppliedFilters({ ...DEFAULT_FILTERS });
+    setAppliedFilters({ ...DEFAULT_FILTERS, tagIds: [] });
+    syncTagIdsInUrl([]);
   }
 
   function handleApplyFilters(nextFilters) {
-    setAppliedFilters(normalizeFilters(nextFilters));
+    const normalized = normalizeFilters(nextFilters);
+    setAppliedFilters(normalized);
     setFiltersOpen(false);
+    syncTagIdsInUrl(normalized.tagIds);
   }
 
   function handleClearAllFilters() {
-    setAppliedFilters({ ...DEFAULT_FILTERS });
+    setAppliedFilters({ ...DEFAULT_FILTERS, tagIds: [] });
+    syncTagIdsInUrl([]);
   }
 
   function handleRemoveAppliedFilter(key) {
-    setAppliedFilters((current) => removeFilterFrom(current, key));
+    const next = removeFilterFrom(appliedFilters, key);
+    setAppliedFilters(next);
+    if (key === "tagIds" || key.startsWith("tag:")) syncTagIdsInUrl(next.tagIds);
   }
 
   function toggleSelectionMode() {
@@ -364,7 +420,7 @@ export default function AllNotes() {
   const filterButtonLabel = activeFilterCount
     ? `Filter, ${activeFilterCount} active ${activeFilterCount === 1 ? "filter" : "filters"}`
     : "Filter";
-  const activeFilterSummary = getActiveFilterChips(appliedFilters)
+  const activeFilterSummary = getActiveFilterChips(appliedFilters, availableTags)
     .map((chip) => chip.label)
     .join(", ");
 
@@ -598,6 +654,9 @@ export default function AllNotes() {
         <FiltersPanel
           anchorRef={filterButtonRef}
           appliedFilters={appliedFilters}
+          tags={availableTags}
+          tagsLoading={tagsLoading}
+          tagsError={tagsLoadError}
           onClose={() => setFiltersOpen(false)}
           onApply={handleApplyFilters}
           onClearAll={handleClearAllFilters}

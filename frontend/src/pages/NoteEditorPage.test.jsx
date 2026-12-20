@@ -26,6 +26,11 @@ vi.mock("../api/notes.api", () => ({
   deleteNotePermanently: vi.fn(),
 }));
 
+vi.mock("../api/tags.api", () => ({
+  getTags: vi.fn().mockResolvedValue([]),
+  createTag: vi.fn(),
+}));
+
 import {
   createNote,
   deleteNotePermanently,
@@ -114,6 +119,7 @@ describe("NoteEditorPage category dropdown", () => {
         title: "Plan the sprint",
         content: "",
         category: "Work",
+        tagIds: [],
       }),
     );
     expect(await screen.findByText("dashboard")).toBeInTheDocument();
@@ -135,6 +141,7 @@ describe("NoteEditorPage category dropdown", () => {
         title: "Revise chapter 4",
         content: "",
         category: "Study",
+        tagIds: [],
       }),
     );
   });
@@ -162,6 +169,7 @@ describe("NoteEditorPage category dropdown", () => {
         title: "Old title",
         content: "<p>x</p>",
         category: "Ideas",
+        tagIds: [],
       }),
     );
   });

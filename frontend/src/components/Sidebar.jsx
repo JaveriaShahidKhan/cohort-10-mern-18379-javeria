@@ -15,6 +15,7 @@ import {
   Settings,
   Sparkles,
   Star,
+  Tag,
   Trash2,
   UserRound,
   X,
@@ -32,6 +33,7 @@ const MAIN_ITEMS = [
 ];
 
 const ORGANIZATION_ITEMS = [
+  { to: "/tags", label: "Tags", icon: Tag, end: true },
   { to: "/archive", label: "Archive", icon: Archive, end: true },
   { to: "/trash", label: "Trash", icon: Trash2, end: true },
 ];

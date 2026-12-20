@@ -1,9 +1,10 @@
 import api from "./axiosInstance";
 
-export async function getNotes(search, category) {
+export async function getNotes(search, category, tagIds) {
   const params = {};
   if (search) params.search = search;
   if (category) params.category = category;
+  if (Array.isArray(tagIds) && tagIds.length > 0) params.tagIds = tagIds.join(",");
   const response = await api.get("/notes", { params });
   return response.data.data.notes;
 }
@@ -29,13 +30,17 @@ export async function getNote(id) {
   return response.data.data.note;
 }
 
-export async function createNote({ title, content, category }) {
-  const response = await api.post("/notes", { title, content, category });
+export async function createNote({ title, content, category, tagIds }) {
+  const body = { title, content, category };
+  if (Array.isArray(tagIds)) body.tagIds = tagIds;
+  const response = await api.post("/notes", body);
   return response.data.data.note;
 }
 
-export async function updateNote(id, { title, content, category }) {
-  const response = await api.put(`/notes/${id}`, { title, content, category });
+export async function updateNote(id, { title, content, category, tagIds }) {
+  const body = { title, content, category };
+  if (Array.isArray(tagIds)) body.tagIds = tagIds;
+  const response = await api.put(`/notes/${id}`, body);
   return response.data.data.note;
 }
 

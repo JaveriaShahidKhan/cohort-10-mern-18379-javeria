@@ -2,7 +2,7 @@
 // constraint plus the findOrCreate guard keep concurrent requests from creating
 // duplicate rows.
 const { Op } = require("sequelize");
-const { Favorite, Note } = require("../models");
+const { Favorite, Note, Tag } = require("../models");
 
 // Favorites and Recent are normal views: archived or trashed notes must not
 // appear there. Their favorite/activity rows are kept so state returns intact
@@ -28,6 +28,14 @@ function findByUser(userId, { search, category } = {}) {
         as: "note",
         required: true,
         where: buildNoteWhere(userId, { search, category }),
+        include: [
+          {
+            model: Tag,
+            as: "tags",
+            attributes: ["id", "name"],
+            through: { attributes: [] },
+          },
+        ],
       },
     ],
     order: [

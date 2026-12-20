@@ -3,7 +3,7 @@
 // represented by nullable timestamps on the note: active (both null), archived
 // (archived_at set, trashed_at null) or trashed (trashed_at set).
 const { Op } = require("sequelize");
-const { Note, Favorite, sequelize } = require("../models");
+const { Note, Favorite, Tag, NoteTag, sequelize } = require("../models");
 
 const ACTIVE_STATE = { archivedAt: null, trashedAt: null };
 const ARCHIVED_STATE = { trashedAt: null, archivedAt: { [Op.ne]: null } };
@@ -19,7 +19,16 @@ function favoriteInclude(userId) {
   };
 }
 
-function buildListWhere(userId, search, category, state) {
+function tagsInclude() {
+  return {
+    model: Tag,
+    as: "tags",
+    attributes: ["id", "name"],
+    through: { attributes: [] },
+  };
+}
+
+function buildListWhere(userId, search, category, state, tagIds) {
   const where = { userId, ...state };
 
   if (search) {
@@ -30,16 +39,31 @@ function buildListWhere(userId, search, category, state) {
   // Category is an extra AND condition, so search and category work together.
   if (category) where.category = category;
 
+  // Any selected tag matches (OR), while a note row is returned at most once
+  // because membership is checked with an EXISTS-style IN subquery.
+  if (Array.isArray(tagIds) && tagIds.length > 0) {
+    const ids = tagIds.map(Number).filter((id) => Number.isInteger(id) && id > 0);
+    if (ids.length > 0) {
+      where.id = {
+        [Op.in]: sequelize.literal(
+          `(SELECT nt.note_id FROM note_tags nt INNER JOIN tags t ON t.id = nt.tag_id WHERE t.user_id = ${Number(
+            userId,
+          )} AND nt.tag_id IN (${ids.join(",")}))`,
+        ),
+      };
+    }
+  }
+
   return where;
 }
 
-function findAllByUser(userId, search, category) {
+function findAllByUser(userId, search, category, tagIds) {
   // Pinned notes float to the top, then the most recently updated. updated_at has
   // second precision, so id breaks ties and keeps the order stable. The favorite
   // join is filtered by user id so each caller only sees their own flag.
   return Note.findAll({
-    where: buildListWhere(userId, search, category, ACTIVE_STATE),
-    include: [favoriteInclude(userId)],
+    where: buildListWhere(userId, search, category, ACTIVE_STATE, tagIds),
+    include: [favoriteInclude(userId), tagsInclude()],
     order: [["pinned", "DESC"], ["updatedAt", "DESC"], ["id", "DESC"]],
   });
 }
@@ -47,7 +71,7 @@ function findAllByUser(userId, search, category) {
 function findArchivedByUser(userId, search, category) {
   return Note.findAll({
     where: buildListWhere(userId, search, category, ARCHIVED_STATE),
-    include: [favoriteInclude(userId)],
+    include: [favoriteInclude(userId), tagsInclude()],
     order: [["archivedAt", "DESC"], ["id", "DESC"]],
   });
 }
@@ -55,14 +79,17 @@ function findArchivedByUser(userId, search, category) {
 function findTrashedByUser(userId, search, category) {
   return Note.findAll({
     where: buildListWhere(userId, search, category, TRASHED_STATE),
-    include: [favoriteInclude(userId)],
+    include: [favoriteInclude(userId), tagsInclude()],
     order: [["trashedAt", "DESC"], ["id", "DESC"]],
   });
 }
 
-function findOneByUser(id, userId, { includeFavorite = false } = {}) {
-  const options = { where: { id, userId } };
-  if (includeFavorite) options.include = [favoriteInclude(userId)];
+function findOneByUser(id, userId, { includeFavorite = false, transaction } = {}) {
+  const options = {
+    where: { id, userId },
+    include: [tagsInclude(), ...(includeFavorite ? [favoriteInclude(userId)] : [])],
+  };
+  if (transaction) options.transaction = transaction;
   return Note.findOne(options);
 }
 
@@ -80,12 +107,24 @@ async function countByUser(userId) {
   return { total, pinned, thisWeek };
 }
 
-function create({ userId, title, content, category }) {
-  return Note.create({ userId, title, content, category });
+function create(values, options) {
+  return Note.create(values, options);
 }
 
-function update(note, values) {
-  return note.update(values);
+function update(note, values, options) {
+  return options ? note.update(values, options) : note.update(values);
+}
+
+// Replaces a note's tag assignments inside the caller's transaction. Validation
+// that every tag belongs to the same user happens in the service first.
+async function replaceTags(noteId, tagIds, transaction) {
+  await NoteTag.destroy({ where: { noteId }, transaction });
+  if (tagIds.length > 0) {
+    await NoteTag.bulkCreate(
+      tagIds.map((tagId) => ({ noteId, tagId })),
+      { transaction },
+    );
+  }
 }
 
 // silent: true keeps updated_at untouched - pinning is not an edit of the note,
@@ -180,6 +219,7 @@ module.exports = {
   countByUser,
   create,
   update,
+  replaceTags,
   setPinned,
   setArchived,
   setTrashed,
