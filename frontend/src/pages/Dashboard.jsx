@@ -132,7 +132,7 @@ export default function Dashboard() {
           </h1>
           <p className="muted">{TAGLINE}</p>
         </div>
-        <Link className="btn btn--primary" to="/notes/new">
+        <Link className="btn btn--accent" to="/notes/new">
           New note
         </Link>
       </header>
