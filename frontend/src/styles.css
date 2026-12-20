@@ -1231,8 +1231,6 @@ small {
   position: absolute;
   inset: 0;
   background: color-mix(in srgb, var(--backdrop) 55%, transparent);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
   animation: filters-overlay-in 160ms ease;
 }
 
