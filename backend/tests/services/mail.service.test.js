@@ -14,10 +14,13 @@ describe("mail.service buildResetMessage", () => {
     });
 
     expect(message.to).to.equal("ali@example.com");
-    expect(message.subject).to.equal("Reset your Notes password");
+    expect(message.subject).to.equal("Reset your Notemind password");
+    expect(message.text).to.contain("Notemind");
     expect(message.text).to.contain(resetUrl);
     expect(message.text).to.contain("30 minutes");
     expect(message.html).to.contain(`href="${resetUrl}"`);
+    expect(message.html).to.contain('alt="Notemind"');
+    expect(message.html).to.contain("/email-logo.png");
   });
 
   it("escapes the name so a crafted name cannot inject html", () => {
@@ -28,7 +31,7 @@ describe("mail.service buildResetMessage", () => {
       expiresInMinutes: 30,
     });
 
-    expect(message.html).to.not.contain("<img");
-    expect(message.html).to.contain("&lt;img");
+    expect(message.html).to.not.contain("<img src=x onerror=alert(1)>");
+    expect(message.html).to.contain("&lt;img src=x onerror=alert(1)&gt;");
   });
 });

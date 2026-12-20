@@ -1,8 +1,8 @@
 {
-  "name": "notes-app-frontend",
+  "name": "notemind-frontend",
   "version": "1.0.0",
   "private": true,
-  "description": "React + Vite UI for the Notes app (Cohort 10 assignment)",
+  "description": "React + Vite UI for Notemind (Cohort 10 assignment)",
   "type": "module",
   "scripts": {
     "dev": "vite",

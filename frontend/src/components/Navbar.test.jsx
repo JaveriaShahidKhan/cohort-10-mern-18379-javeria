@@ -32,6 +32,13 @@ describe("Navbar avatar menu", () => {
     auth.logout.mockClear();
   });
 
+  test("shows the Notemind brand link and logo, pointing to the dashboard", () => {
+    renderNavbar();
+
+    expect(screen.getByRole("link", { name: "Notemind dashboard" })).toHaveAttribute("href", "/");
+    expect(screen.getAllByRole("img", { name: "Notemind" }).length).toBeGreaterThan(0);
+  });
+
   test("shows the avatar initial instead of a Log out button and keeps the Dashboard link", () => {
     renderNavbar();
 

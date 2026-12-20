@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -21,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import Logo from "./Logo";
 
 const SIDEBAR_STORAGE_KEY = "notes.sidebar.collapsed";
 const ICON_SIZE = 19;
@@ -297,8 +297,8 @@ export default function Sidebar() {
         >
           <Menu size={22} aria-hidden="true" />
         </button>
-        <Link className="mobile-header__brand" to="/" aria-label="Notes">
-          Notes
+        <Link className="mobile-header__brand" to="/" aria-label="Notemind dashboard">
+          <Logo variant="icon" size={32} />
         </Link>
       </header>
 
@@ -308,9 +308,9 @@ export default function Sidebar() {
         aria-label="Sidebar navigation"
       >
         <div className="sidebar__top">
-          <Link className="sidebar__brand" to="/" aria-label="Notes">
-            <NotebookPen size={22} className="sidebar__brand-icon" aria-hidden="true" />
-            <span className="sidebar__brand-name">Notes</span>
+          <Link className="sidebar__brand" to="/" aria-label="Notemind dashboard">
+            <Logo variant="full" size={30} className="sidebar__brand-full" />
+            <Logo variant="icon" size={30} className="sidebar__brand-icon-only" />
           </Link>
           <button
             type="button"
@@ -351,11 +351,10 @@ export default function Sidebar() {
               <Link
                 className="sidebar__brand"
                 to="/"
-                aria-label="Notes"
+                aria-label="Notemind dashboard"
                 onClick={() => setDrawerOpen(false)}
               >
-                <NotebookPen size={22} className="sidebar__brand-icon" aria-hidden="true" />
-                <span className="sidebar__brand-name">Notes</span>
+                <Logo variant="full" size={30} className="sidebar__brand-full" />
               </Link>
               <button
                 ref={closeButtonRef}
