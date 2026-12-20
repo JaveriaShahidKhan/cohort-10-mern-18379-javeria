@@ -1,21 +1,43 @@
+/* ---------------------------------------------------------------------------
+   Design tokens
+   Light values live in :root, dark values in the prefers-color-scheme block.
+   Every colour in this file comes from these variables - no raw hex or rgba
+   values in component rules. Derived tokens are mixed from the palette with
+   color-mix(), so they follow the active mode automatically.
+   --------------------------------------------------------------------------- */
+
 :root {
   color-scheme: light dark;
 
-  --bg: #f5f7fb;
-  --bg-soft: #eef2f9;
-  --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --fg: #16202e;
-  --muted: #5c6b80;
-  --border: #dde4ee;
-  --accent: #2f6fed;
-  --accent-strong: #1f57c9;
-  --danger: #b4291b;
-  --danger-bg: #fdecea;
-  --success: #1c7a4a;
-  --success-bg: #e7f6ee;
+  /* Palette - light */
+  --bg: #F5EFE3;
+  --surface: #FBF8F1;
+  --border: #E2D9C6;
+  --text: #141414;
+  --muted: #6B655A;
+  --primary: #141414;
+  --on-primary: #F5EFE3;
+  --accent: #0F766E;
+  --accent-soft: #D5EDEA;
+  --on-accent: #FFFFFF;
+  --danger: #B3261E;
+  --success: #2F7D4F;
+
+  /* Derived tokens (built from the palette above) */
+  --surface-2: color-mix(in srgb, var(--bg) 45%, var(--surface));
+  --muted-fill: color-mix(in srgb, var(--text) 7%, transparent);
+  --border-strong: color-mix(in srgb, var(--border) 68%, var(--text));
+  --primary-hover: color-mix(in srgb, var(--primary) 84%, var(--bg));
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, var(--text));
+  --focus-ring: color-mix(in srgb, var(--accent) 40%, transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  --success-bg: color-mix(in srgb, var(--success) 10%, var(--surface));
+
+  /* Surfaces and elevation */
   --radius: 12px;
-  --shadow: 0 1px 2px rgba(16, 32, 56, 0.06), 0 8px 24px rgba(16, 32, 56, 0.06);
+  --backdrop: rgb(20 20 20 / 0.55);
+  --shadow-sm: 0 1px 2px rgb(20 20 20 / 0.06);
+  --shadow-md: 0 2px 4px rgb(20 20 20 / 0.05), 0 12px 32px rgb(20 20 20 / 0.08);
 
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 16px;
@@ -24,20 +46,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1520;
-    --bg-soft: #131b28;
-    --surface: #182231;
-    --surface-2: #1d2838;
-    --fg: #e8eef7;
-    --muted: #9aa9bd;
-    --border: #2a3748;
-    --accent: #5a8cff;
-    --accent-strong: #7aa2ff;
-    --danger: #ff8d80;
-    --danger-bg: #3a1c1a;
-    --success: #6fdb9e;
-    --success-bg: #14301f;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
+    /* Palette - dark */
+    --bg: #121212;
+    --surface: #1C1B19;
+    --border: #2E2C28;
+    --text: #F5EFE3;
+    --muted: #A39D90;
+    --primary: #F5EFE3;
+    --on-primary: #141414;
+    --accent: #2DD4BF;
+    --accent-soft: #12292A;
+    --on-accent: #0B1F1D;
+    --danger: #F2766E;
+    --success: #5FBF85;
+
+    --backdrop: rgb(0 0 0 / 0.68);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45);
+    --shadow-md: 0 2px 4px rgb(0 0 0 / 0.35), 0 16px 40px rgb(0 0 0 / 0.45);
   }
 }
 
@@ -49,7 +74,7 @@ body {
   margin: 0;
   min-height: 100vh;
   background: var(--bg);
-  color: var(--fg);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -74,13 +99,26 @@ p {
 }
 
 a {
-  color: var(--accent);
-  text-decoration: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
   font-weight: 500;
 }
 
 a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 .muted {
@@ -95,7 +133,7 @@ a:hover {
   place-items: center;
   padding: 2rem 1rem;
   background:
-    radial-gradient(1200px 500px at 10% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent),
+    radial-gradient(1100px 480px at 50% -12%, color-mix(in srgb, var(--surface) 75%, transparent), transparent),
     var(--bg);
 }
 
@@ -138,7 +176,7 @@ a:hover {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-md);
 }
 
 .card__body {
@@ -178,12 +216,15 @@ select {
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
+input::placeholder {
+  color: var(--muted);
+}
+
 input:focus-visible,
-select:focus-visible,
-button:focus-visible {
+select:focus-visible {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 input:disabled,
@@ -223,28 +264,46 @@ small {
   transform: none;
 }
 
+/* Default action button: ink-filled, cream text; inverted in dark mode. */
 .btn--primary {
-  background: var(--accent);
-  color: #fff;
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: var(--accent-strong);
+  background: var(--primary-hover);
+}
+
+/* Reserved for the dashboard "New note" call to action. */
+.btn--accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn--accent:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .btn--ghost {
   background: transparent;
   border-color: var(--border);
-  color: var(--fg);
+  color: var(--text);
 }
 
 .btn--ghost:hover:not(:disabled) {
   background: var(--surface-2);
+  border-color: var(--border-strong);
 }
 
 .btn--danger {
-  background: var(--danger);
-  color: #fff;
+  background: transparent;
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  color: var(--danger);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger);
 }
 
 .btn--block {
@@ -261,18 +320,19 @@ small {
   border-radius: 9px;
   font-size: 0.92rem;
   border: 1px solid transparent;
+  color: var(--text);
 }
 
 .alert--error {
-  color: var(--danger);
   background: var(--danger-bg);
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 25%, var(--border));
+  border-left: 3px solid var(--danger);
 }
 
 .alert--success {
-  color: var(--success);
   background: var(--success-bg);
-  border-color: color-mix(in srgb, var(--success) 35%, transparent);
+  border-color: color-mix(in srgb, var(--success) 25%, var(--border));
+  border-left: 3px solid var(--success);
 }
 
 .loader {
@@ -288,7 +348,7 @@ small {
   width: 1.1rem;
   height: 1.1rem;
   border: 2px solid var(--border);
-  border-top-color: var(--accent);
+  border-top-color: var(--text);
   border-radius: 50%;
   animation: spin 700ms linear infinite;
 }
@@ -315,7 +375,7 @@ small {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
 }
 
 .stat-card__label {
@@ -348,11 +408,12 @@ small {
   margin-bottom: 1rem;
 }
 
+/* Category chips are neutral; the active chip is filled with the primary ink. */
 .chip {
   padding: 0.35rem 0.85rem;
   font: inherit;
   font-size: 0.85rem;
-  color: var(--muted);
+  color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -361,8 +422,8 @@ small {
 }
 
 .chip:hover {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-color: var(--border-strong);
+  background: var(--surface-2);
 }
 
 .chip:focus-visible {
@@ -371,15 +432,15 @@ small {
 }
 
 .chip--active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .chip--active:hover {
-  color: #fff;
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: var(--on-primary);
 }
 
 .toolbar-search {
@@ -399,13 +460,14 @@ small {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  transition: transform 120ms ease, border-color 120ms ease;
+  box-shadow: var(--shadow-sm);
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .note-card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
 }
 
 .note-card__body {
@@ -447,10 +509,18 @@ small {
 .note-card__delete {
   padding: 0.4rem 0.7rem;
   font-size: 0.85rem;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.note-card__delete:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
 }
 
 .note-card--pinned {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  border-color: var(--border-strong);
 }
 
 .note-card__actions {
@@ -481,9 +551,8 @@ small {
 }
 
 .note-card__pin:hover:not(:disabled) {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--text);
+  background: var(--muted-fill);
 }
 
 .note-card__pin:focus-visible {
@@ -528,6 +597,12 @@ small {
   border-radius: 10px;
   overflow: hidden;
   background: var(--surface-2);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.editor:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .toolbar {
@@ -545,7 +620,7 @@ small {
   font: inherit;
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--fg);
+  color: var(--text);
   background: transparent;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -553,13 +628,17 @@ small {
 }
 
 .toolbar__button:hover:not(:disabled) {
-  background: var(--bg-soft);
+  background: var(--muted-fill);
 }
 
 .toolbar__button--active {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  color: var(--accent);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.toolbar__button--active:hover:not(:disabled) {
+  background: var(--primary-hover);
 }
 
 .toolbar__button:disabled {
@@ -583,7 +662,7 @@ small {
 }
 
 .editor__content:focus {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 .editor__content p {
@@ -612,7 +691,7 @@ small {
 .editor__content pre {
   padding: 0.75rem;
   border-radius: 8px;
-  background: var(--bg-soft);
+  background: var(--surface-2);
   overflow-x: auto;
 }
 
@@ -629,7 +708,7 @@ small {
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgba(9, 15, 25, 0.55);
+  background: var(--backdrop);
   z-index: 20;
 }
 
@@ -652,7 +731,7 @@ small {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
@@ -670,7 +749,8 @@ small {
   font-weight: 700;
   font-size: 1.05rem;
   letter-spacing: -0.01em;
-  color: var(--fg);
+  color: var(--text);
+  text-decoration: none;
 }
 
 .navbar__brand:hover {
@@ -688,16 +768,18 @@ small {
   border-radius: 8px;
   color: var(--muted);
   font-size: 0.92rem;
+  text-decoration: none;
 }
 
 .navbar__link:hover {
-  background: var(--bg-soft);
+  background: var(--muted-fill);
+  color: var(--text);
   text-decoration: none;
 }
 
 .navbar__link--active {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text);
+  background: var(--muted-fill);
 }
 
 .navbar__account {
@@ -727,10 +809,10 @@ small {
   width: 2.25rem;
   height: 2.25rem;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border: 1px solid var(--primary);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-  color: var(--accent);
+  background: var(--primary);
+  color: var(--on-primary);
   font: inherit;
   font-size: 0.95rem;
   font-weight: 700;
@@ -740,12 +822,12 @@ small {
 }
 
 .avatar-menu__button:hover {
-  background: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
 
 .avatar-menu__button[aria-expanded="true"] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  box-shadow: 0 0 0 3px var(--muted-fill);
 }
 
 .avatar-menu__button:focus-visible {
@@ -766,7 +848,7 @@ small {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: 0 12px 30px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-md);
 }
 
 .avatar-menu__item {
@@ -776,26 +858,32 @@ small {
   font: inherit;
   font-size: 0.9rem;
   text-align: left;
-  color: var(--fg);
+  color: var(--text);
   background: transparent;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .avatar-menu__item:hover,
 .avatar-menu__item:focus-visible {
-  background: var(--bg-soft);
+  background: var(--muted-fill);
   text-decoration: none;
 }
 
 .avatar-menu__item:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
 }
 
 .avatar-menu__item--danger {
   color: var(--danger);
+}
+
+.avatar-menu__item--danger:hover,
+.avatar-menu__item--danger:focus-visible {
+  background: var(--danger-bg);
 }
 
 @media (max-width: 560px) {
