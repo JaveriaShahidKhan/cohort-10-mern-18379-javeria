@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Alert from "../components/Alert";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -12,6 +12,7 @@ import sortNotes from "../utils/sortNotes";
 import { CATEGORIES } from "../constants/categories";
 
 const TAGLINE = "Here's what's on your mind today.";
+const FLASH_DURATION_MS = 4000;
 const STAT_CARDS = [
   { key: "total", label: "Total Notes" },
   { key: "pinned", label: "Pinned" },
@@ -28,12 +29,16 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState(location.state?.flash ?? "");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [pinningId, setPinningId] = useState(null);
   const [stats, setStats] = useState(null);
+  const [statsError, setStatsError] = useState(false);
+  const loadedOnceRef = useRef(false);
 
   // Clear the flash message from history so a refresh does not show it again.
   useEffect(() => {
@@ -41,42 +46,67 @@ export default function Dashboard() {
     navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, location.state, navigate]);
 
+  // Success messages (saved, deleted) are useful for a moment, then get out of
+  // the way so they do not linger on the dashboard for the rest of the visit.
+  useEffect(() => {
+    if (!flash) return undefined;
+    const timer = setTimeout(() => setFlash(""), FLASH_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
   const loadNotes = useCallback(
-    async (term, activeCategory, { signal } = {}) => {
-      setLoading(true);
+    async (term, activeCategory, { signal, first = false } = {}) => {
+      if (first) setLoading(true);
+      else setRefreshing(true);
+      setError("");
+
       try {
         const list = await getNotes(term, activeCategory);
         if (signal?.cancelled) return;
         setNotes(sortNotes(list));
-        setError("");
       } catch (requestError) {
         if (signal?.cancelled) return;
+        // Never leave results from the previous query on screen next to an error.
+        setNotes([]);
         setError(apiErrorMessage(requestError));
       } finally {
-        if (!signal?.cancelled) setLoading(false);
+        if (!signal?.cancelled) {
+          loadedOnceRef.current = true;
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [],
   );
 
   // Debounced search: one request ~300ms after typing stops. Changing the
-  // category chip reloads immediately.
+  // category chip reloads immediately. Later requests keep the current cards on
+  // screen and show a quiet status line instead of swapping in a full loader.
   useEffect(() => {
     const signal = { cancelled: false };
-    const timer = setTimeout(() => loadNotes(search.trim(), category, { signal }), search ? 300 : 0);
+    const trimmed = search.trim();
+    const first = !loadedOnceRef.current;
+    const timer = setTimeout(
+      () => loadNotes(trimmed, category, { signal, first }),
+      trimmed ? 300 : 0,
+    );
     return () => {
       signal.cancelled = true;
       clearTimeout(timer);
     };
-  }, [search, category, loadNotes]);
+  }, [search, category, reloadKey, loadNotes]);
 
   // Stats come from their own endpoint (the note list is search-filtered), so
   // they are loaded on mount and refreshed after a delete or pin toggle.
   const loadStats = useCallback(async () => {
     try {
-      setStats(await getNotesStats());
+      const nextStats = await getNotesStats();
+      setStats(nextStats);
+      setStatsError(false);
     } catch {
       setStats(null);
+      setStatsError(true);
     }
   }, []);
 
@@ -84,7 +114,22 @@ export default function Dashboard() {
     loadStats();
   }, [loadStats]);
 
-  const isEmpty = useMemo(() => !loading && notes.length === 0, [loading, notes]);
+  const isEmpty = useMemo(() => !loading && !refreshing && notes.length === 0, [loading, refreshing, notes]);
+  const hasSearch = Boolean(search.trim());
+  const newNoteTo = category ? `/notes/new?category=${encodeURIComponent(category)}` : "/notes/new";
+
+  let emptyTitle = "No notes yet";
+  let emptyMessage = "Create your first note to get started.";
+  if (hasSearch && category) {
+    emptyTitle = `No ${category} notes match that search`;
+    emptyMessage = `Try a different word, clear the search, or create a new note in ${category}.`;
+  } else if (hasSearch) {
+    emptyTitle = "No notes match that search";
+    emptyMessage = "Try a different word, or clear the search box.";
+  } else if (category) {
+    emptyTitle = `No notes in ${category}`;
+    emptyMessage = "Pick another category, or create a note in this one.";
+  }
 
   function requestDelete(note) {
     setPendingDelete(note);
@@ -132,19 +177,33 @@ export default function Dashboard() {
           </h1>
           <p className="muted">{TAGLINE}</p>
         </div>
-        <Link className="btn btn--accent" to="/notes/new">
+        <Link className="btn btn--accent" to={newNoteTo}>
           New note
         </Link>
       </header>
 
-      <section className="stats-grid" aria-label="Note statistics">
-        {STAT_CARDS.map(({ key, label }) => (
-          <article className="stat-card" key={key}>
-            <p className="stat-card__label">{label}</p>
-            <p className="stat-card__value">{stats ? stats[key] : "–"}</p>
-          </article>
-        ))}
-      </section>
+      {statsError ? (
+        <section className="card stats-error" aria-label="Note statistics">
+          <p className="muted">Could not load your note statistics.</p>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            aria-label="Try again loading statistics"
+            onClick={() => loadStats()}
+          >
+            Try again
+          </button>
+        </section>
+      ) : (
+        <section className="stats-grid" aria-label="Note statistics">
+          {STAT_CARDS.map(({ key, label }) => (
+            <article className="stat-card" key={key}>
+              <p className="stat-card__label">{label}</p>
+              <p className="stat-card__value">{stats ? stats[key] : "–"}</p>
+            </article>
+          ))}
+        </section>
+      )}
 
       <div className="filter-chips" role="group" aria-label="Filter by category">
         {CATEGORY_FILTERS.map((filter) => (
@@ -161,46 +220,60 @@ export default function Dashboard() {
       </div>
 
       <div className="toolbar-search">
-        <input
-          type="search"
-          placeholder="Search title or content"
-          aria-label="Search notes"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
+        <div className="toolbar-search__row">
+          <input
+            type="search"
+            placeholder="Search title or content"
+            aria-label="Search notes"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          {search ? (
+            <button type="button" className="btn btn--ghost" onClick={() => setSearch("")}>
+              Clear search
+            </button>
+          ) : null}
+        </div>
+        <span className="toolbar-search__status muted" role="status" aria-live="polite">
+          {refreshing ? "Updating results..." : ""}
+        </span>
       </div>
 
       <Alert tone="success">{flash}</Alert>
       <Alert>{error}</Alert>
+      {error ? (
+        <div className="error-actions">
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
 
-      {loading ? <Loader label="Loading your notes..." /> : null}
+      {loading && !error ? <Loader label="Loading your notes..." /> : null}
 
       {isEmpty && !error ? (
         <section className="card empty">
-          <h2>
-            {search
-              ? "No notes match that search"
-              : category
-                ? `No notes in ${category}`
-                : "No notes yet"}
-          </h2>
-          <p className="muted">
-            {search
-              ? "Try a different word, or clear the search box."
-              : category
-                ? "Pick another category, or create a note in this one."
-                : "Create your first note to get started."}
-          </p>
-          {!search ? (
-            <Link className="btn btn--primary" to="/notes/new">
-              Create your first note
+          <h2>{emptyTitle}</h2>
+          <p className="muted">{emptyMessage}</p>
+          <div className="empty__actions">
+            <Link className="btn btn--primary" to={newNoteTo}>
+              New note
             </Link>
-          ) : null}
+            {search ? (
+              <button type="button" className="btn btn--ghost" onClick={() => setSearch("")}>
+                Clear search
+              </button>
+            ) : null}
+          </div>
         </section>
       ) : null}
 
       {notes.length > 0 ? (
-        <div className="notes-grid">
+        <div className="notes-grid" aria-busy={refreshing}>
           {notes.map((note) => (
             <NoteCard
               key={note.id}

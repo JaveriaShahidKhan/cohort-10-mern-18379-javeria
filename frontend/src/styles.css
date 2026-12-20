@@ -180,6 +180,16 @@ button:focus-visible {
   font-size: 0.86rem;
 }
 
+/* Inline auth and back links keep a 40px touch target without changing the
+   surrounding line height. */
+.auth__forgot a,
+.auth__switch a,
+.back-link {
+  display: inline-block;
+  padding-block: 0.65rem;
+  margin-block: -0.65rem;
+}
+
 .page {
   max-width: var(--container);
   margin: 0 auto;
@@ -234,6 +244,13 @@ button:focus-visible {
 .empty .muted {
   max-width: 44ch;
   margin: 0 auto 1.35rem;
+}
+
+.empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
 }
 
 /* ---------- forms ---------- */
@@ -299,6 +316,12 @@ small {
   display: block;
   margin-top: 0.4rem;
   font-size: 0.82rem;
+}
+
+.field-error {
+  margin: 0.45rem 0 0;
+  font-size: 0.85rem;
+  color: var(--danger);
 }
 
 /* ---------- buttons ---------- */
@@ -410,6 +433,13 @@ small {
   border-left: 3px solid var(--success);
 }
 
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
 .loader {
   display: flex;
   align-items: center;
@@ -443,6 +473,20 @@ small {
   gap: 1rem;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 1.75rem;
+}
+
+.stats-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.stats-error p {
+  margin: 0;
 }
 
 .stat-card {
@@ -519,7 +563,28 @@ small {
 }
 
 .toolbar-search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
   margin-bottom: 1.35rem;
+}
+
+.toolbar-search__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.toolbar-search__row input[type="search"] {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.toolbar-search__status {
+  min-height: 1.1rem;
+  font-size: 0.85rem;
+  line-height: 1.1;
 }
 
 .notes-grid {
@@ -825,9 +890,18 @@ small {
 
 .modal__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 1.6rem;
+}
+
+.modal__panel--form label {
+  margin-top: 0.9rem;
+}
+
+.modal__panel--form .field-error {
+  margin-bottom: 0;
 }
 
 /* ---------- navbar ---------- */
@@ -1073,8 +1147,9 @@ small {
   }
 
   .stat-card__label {
-    font-size: 0.66rem;
-    letter-spacing: 0.03em;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    letter-spacing: 0.01em;
   }
 
   .stat-card__value {

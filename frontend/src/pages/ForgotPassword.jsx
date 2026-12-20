@@ -7,6 +7,7 @@ import { forgotPassword } from "../api/auth.api";
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
+  const [fieldError, setFieldError] = useState(null);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -15,14 +16,17 @@ export default function ForgotPassword() {
 
     if (!email.trim()) {
       setError("Email is required");
+      setFieldError("email");
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Enter a valid email address");
+      setFieldError("email");
       return;
     }
 
     setError("");
+    setFieldError(null);
     setSubmitting(true);
     try {
       const response = await forgotPassword(email.trim());
@@ -61,11 +65,19 @@ export default function ForgotPassword() {
               type="email"
               autoComplete="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (fieldError === "email") {
+                  setFieldError(null);
+                  setError("");
+                }
+              }}
               disabled={submitting}
+              aria-invalid={fieldError === "email" ? true : undefined}
+              aria-describedby={fieldError === "email" ? "forgot-error" : undefined}
             />
 
-            <Alert>{error}</Alert>
+            <Alert id="forgot-error">{error}</Alert>
 
             <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
               {submitting ? "Sending..." : "Send reset link"}

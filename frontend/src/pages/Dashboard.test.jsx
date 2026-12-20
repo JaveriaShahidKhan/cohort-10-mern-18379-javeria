@@ -1,5 +1,6 @@
+import { act } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Dashboard from "./Dashboard";
@@ -34,9 +35,9 @@ const NOTES = [
   },
 ];
 
-function renderDashboard() {
+function renderDashboard(entries = ["/"]) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={entries}>
       <Dashboard />
     </MemoryRouter>,
   );
@@ -94,14 +95,146 @@ describe("Dashboard", () => {
     expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("keeps the notes list when the stats request fails", async () => {
-    getNotesStats.mockRejectedValueOnce(new Error("stats unavailable"));
+  test("passes the active category to the New note link", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
 
+    await screen.findByText("Alpha note");
+    expect(screen.getByRole("link", { name: "New note" })).toHaveAttribute("href", "/notes/new");
+
+    await user.click(screen.getByRole("button", { name: "Work" }));
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "New note" })).toHaveAttribute(
+        "href",
+        "/notes/new?category=Work",
+      ),
+    );
+  });
+
+  test("shows an error with a retry action when statistics fail and keeps the notes list", async () => {
+    getNotesStats.mockRejectedValueOnce(new Error("stats unavailable"));
+    const user = userEvent.setup();
     renderDashboard();
 
     expect(await screen.findByText("Alpha note")).toBeInTheDocument();
-    expect(statValue("Total Notes")).toBe("–");
-    expect(statValue("Pinned")).toBe("–");
-    expect(statValue("This Week")).toBe("–");
+    const stats = screen.getByRole("region", { name: "Note statistics" });
+    expect(within(stats).getByText("Could not load your note statistics.")).toBeInTheDocument();
+    expect(screen.queryByText("Total Notes")).not.toBeInTheDocument();
+
+    await user.click(within(stats).getByRole("button", { name: "Try again loading statistics" }));
+    await waitFor(() => expect(statValue("Total Notes")).toBe("4"));
   });
+
+  test("shows Clear search while a search is active and resets the query", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await screen.findByText("Alpha note");
+    const searchBox = screen.getByRole("searchbox", { name: "Search notes" });
+    expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
+
+    await user.type(searchBox, "alpha");
+    expect(screen.getByRole("button", { name: "Clear search" })).toBeInTheDocument();
+    await waitFor(() => expect(getNotes).toHaveBeenCalledWith("alpha", ""), { timeout: 2000 });
+
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    await waitFor(() => expect(getNotes).toHaveBeenLastCalledWith("", ""));
+    expect(searchBox).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
+  });
+
+  test("keeps the New note action and offers Clear search when a search has no results", async () => {
+    getNotes.mockResolvedValueOnce(NOTES);
+    getNotes.mockResolvedValueOnce([]);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await screen.findByText("Alpha note");
+    await user.type(screen.getByRole("searchbox", { name: "Search notes" }), "zzz");
+
+    const heading = await screen.findByRole("heading", { name: "No notes match that search" });
+    const empty = heading.closest("section");
+    expect(within(empty).getByRole("link", { name: "New note" })).toHaveAttribute("href", "/notes/new");
+    expect(within(empty).getByRole("button", { name: "Clear search" })).toBeInTheDocument();
+  });
+
+  test("explains empty search results inside a category and links to a new note in that category", async () => {
+    getNotes.mockResolvedValueOnce(NOTES);
+    getNotes.mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await screen.findByText("Alpha note");
+    await user.click(screen.getByRole("button", { name: "Work" }));
+
+    const categoryHeading = await screen.findByRole("heading", { name: "No notes in Work" });
+    const empty = categoryHeading.closest("section");
+    expect(within(empty).getByRole("link", { name: "New note" })).toHaveAttribute(
+      "href",
+      "/notes/new?category=Work",
+    );
+
+    await user.type(screen.getByRole("searchbox", { name: "Search notes" }), "zzz");
+    const combined = await screen.findByRole("heading", { name: "No Work notes match that search" });
+    expect(within(combined.closest("section")).getByRole("link", { name: "New note" })).toHaveAttribute(
+      "href",
+      "/notes/new?category=Work",
+    );
+  });
+
+  test("keeps the current notes visible while a search is loading", async () => {
+    let resolveSearch;
+    getNotes.mockResolvedValueOnce(NOTES);
+    getNotes.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSearch = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await screen.findByText("Alpha note");
+    await user.type(screen.getByRole("searchbox", { name: "Search notes" }), "alpha");
+
+    expect(await screen.findByText("Updating results...")).toBeInTheDocument();
+    expect(screen.getByText("Alpha note")).toBeInTheDocument();
+    expect(screen.queryByText("Loading your notes...")).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveSearch([]);
+    });
+    expect(await screen.findByRole("heading", { name: "No notes match that search" })).toBeInTheDocument();
+    expect(screen.queryByText("Alpha note")).not.toBeInTheDocument();
+  });
+
+  test("clears stale results and offers Try again when a search fails", async () => {
+    getNotes.mockResolvedValueOnce(NOTES);
+    getNotes.mockRejectedValueOnce(new Error("search failed"));
+    getNotes.mockResolvedValueOnce(NOTES);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await screen.findByText("Alpha note");
+    await user.type(screen.getByRole("searchbox", { name: "Search notes" }), "boom");
+
+    expect(await screen.findByText("Something went wrong. Please try again.")).toBeInTheDocument();
+    expect(screen.queryByText("Alpha note")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Alpha note")).toBeInTheDocument();
+    expect(getNotes).toHaveBeenLastCalledWith("boom", "");
+  });
+
+  test(
+    "dismisses a success message after a few seconds",
+    async () => {
+      renderDashboard([{ pathname: "/", state: { flash: "Note deleted" } }]);
+
+      expect(await screen.findByText("Note deleted")).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText("Note deleted")).not.toBeInTheDocument(), {
+        timeout: 5000,
+      });
+    },
+    7000,
+  );
 });
