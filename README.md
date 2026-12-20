@@ -77,17 +77,25 @@ success and `{ "success": false, "message": "..." }` on error.
 | POST | `/auth/signup` | no | register, 201, 409 on duplicate email |
 | POST | `/auth/login` | no | `{ token, user }`, 401 on bad credentials |
 | GET | `/auth/me` | yes | current user |
-| GET | `/notes` | yes | my notes, `?search=` on title and content, `?category=`; each note carries `isFavorite` |
-| GET | `/notes/stats` | yes | `{ total, pinned, thisWeek }` for the signed-in user |
-| GET | `/notes/favorites` | yes | my favorite notes, newest favorite first; supports `?search=` / `?category=` |
-| GET | `/notes/recent` | yes | my recently viewed notes, newest view first, with `lastViewedAt`; supports `?search=` / `?category=` |
-| GET | `/notes/:id` | yes | one note |
+| GET | `/notes` | yes | my active notes (excludes Archive and Trash), `?search=` / `?category=`; each note carries `isFavorite` |
+| GET | `/notes/stats` | yes | `{ total, pinned, thisWeek }` for the signed-in user's active notes |
+| GET | `/notes/favorites` | yes | my active favorite notes, newest favorite first; supports `?search=` / `?category=` |
+| GET | `/notes/recent` | yes | my recently viewed active notes, newest view first, with `lastViewedAt`; supports `?search=` / `?category=` |
+| GET | `/notes/archive` | yes | my archived notes, newest archived first; supports `?search=` / `?category=` |
+| GET | `/notes/trash` | yes | my trashed notes, newest trashed first; supports `?search=` / `?category=` |
+| GET | `/notes/:id` | yes | one note (any state owned by me, so the editor can show archive/trash actions) |
 | POST | `/notes` | yes | create, 201 |
-| PUT | `/notes/:id` | yes | update title, content and/or category |
-| PATCH | `/notes/:id/pin` | yes | `{ pinned: true \| false }`, returns updated note |
-| PATCH | `/notes/:id/favorite` | yes | `{ favorite: true \| false }`, idempotent, returns updated note |
-| POST | `/notes/:id/view` | yes | record that I opened a note; updates `lastViewedAt` for that note only |
-| DELETE | `/notes/:id` | yes | delete (cascades favorites and recent activity) |
+| PUT | `/notes/:id` | yes | update title, content and/or category (active notes only; 409 when archived or trashed) |
+| PATCH | `/notes/:id/pin` | yes | `{ pinned: true \| false }`, active notes only, returns updated note |
+| PATCH | `/notes/:id/favorite` | yes | `{ favorite: true \| false }`, active notes only, idempotent, returns updated note |
+| POST | `/notes/:id/view` | yes | record that I opened an active note; updates `lastViewedAt` for that note only |
+| PATCH | `/notes/:id/archive` | yes | `{ archived: true \| false }`, archive or unarchive; 409 when trashed |
+| PATCH | `/notes/:id/trash` | yes | move a note to Trash (clears archive), returns updated note |
+| PATCH | `/notes/:id/restore` | yes | restore a note from Trash to active notes; 409 when not trashed |
+| DELETE | `/notes/:id` | yes | move a note to Trash (soft delete; legacy delete contract, recoverable) |
+| DELETE | `/notes/:id/permanent` | yes | permanently delete a note in Trash; 409 for active or archived notes |
+| DELETE | `/notes/trash` | yes | empty my Trash; returns `{ deletedCount }` |
+| POST | `/notes/bulk` | yes | `{ action, ids }` with action `archive`, `unarchive`, `trash`, `restore` or `delete`; one atomic transaction, max 100 unique ids |
 
 Signup and login are rate limited to 20 requests per 15 minutes per IP. Note
 content is sanitised on the server (allow-list: `p b i u strong em ul ol li h1-h3
@@ -115,17 +123,17 @@ curl -s http://169.58.108.61:9100/api/notes -H "Authorization: Bearer $TOKEN"
 ```
 roadmap.md                the phased plan this repo follows
 DECISIONS.md              choices taken where the roadmap was silent
-docker-compose.yml        base file: db + api today, ui from phase 6
+docker-compose.yml        base file: db + api + ui (Compose project notes-javeria)
 backend/
   src/config/env.js       reads and validates every env var, exits on a missing one
   src/config/logger.js    Pino with redaction, pretty in development
   src/config/db.js        Sequelize connection, dialect options, boot retry
   src/config/migrate.js   versioned SQL migration runner (records schema_migrations)
-  migrations/             001 baseline + 002 favorites/recent_notes tables and indexes
+  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash columns and index
   src/models/             User, Note, Favorite, RecentNote, PasswordResetToken, relations
   src/middleware/         auth + validation + notFound + global error handler
   src/utils/              AppError, asyncHandler, sanitizeHtml
-  src/routes/             /api router: health, auth, notes (favorites/recent included)
+  src/routes/             /api router: health, auth, notes (favorites/recent/archive/trash/bulk included)
   src/repositories/       user, note, favorite and recent-note SQL, scoped by user_id
   src/services/           auth, notes, favorites/recent activity, mail rules
   src/controllers/        thin request/response handlers
@@ -137,8 +145,8 @@ backend/
 frontend/
   src/api/                axios instance (token, 401 handling) + auth/notes clients
   src/context/            AuthContext: session, login, signup, logout
-  src/components/         Sidebar, ProtectedLayout, NoteCard, NoteCollectionPage, FiltersPanel, NoteEditor, dialogs
-  src/pages/              Login, Signup, Dashboard, AllNotes, Favorites, Recent, NoteEditorPage, Profile, NotFound
+  src/components/         Sidebar, ProtectedLayout, NoteCard, NoteCollectionPage, ManagedNotesPage, FiltersPanel, NoteEditor, dialogs
+  src/pages/              Login, Signup, Dashboard, AllNotes, Favorites, Recent, Archive, Trash, NoteEditorPage, Profile, NotFound
   src/utils/              stripHtml, formatDate, noteFilters, sortNotes, sortRecentNotes, viewPreference
   nginx.conf              SPA fallback + /api proxy
   Dockerfile              Vite build -> nginx:1.29-alpine
@@ -147,16 +155,17 @@ frontend/
 ## Checks
 
 ```bash
-npm --prefix backend test          # 129 Mocha specs, no database needed
+npm --prefix backend test          # 192 Mocha specs, no database needed
 npm --prefix backend run coverage  # nyc: lcov.info + text summary
 npm --prefix backend run lint
 npm --prefix frontend test && npm --prefix frontend run lint && npm --prefix frontend run build
 ```
 
-Coverage today: 100% statements on `src/services`, `src/controllers`,
-`src/repositories` and `src/middleware`; 89.7% across the whole backend. The
-repositories and Sequelize models are stubbed with Sinon, so the suite runs
-without MySQL.
+Coverage today: 92.03% statements across the backend (controllers and middleware
+100%, services 93.26%, repositories 95.32%). The repositories and Sequelize
+models are stubbed with Sinon for unit tests, so the unit suite runs without
+MySQL; route tests use Supertest with stubbed services and a signed JWT. Live
+API and Playwright checks exercise the real stack separately.
 
 Unit tests do not prove the flow: exercise the running stack before calling a
 change done.

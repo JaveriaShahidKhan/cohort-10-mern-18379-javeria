@@ -21,6 +21,8 @@ function renderCard(overrides = {}) {
     pinning: false,
     onToggleFavorite: vi.fn(),
     favoriting: false,
+    onArchive: vi.fn(),
+    archiving: false,
     ...overrides,
   };
 
@@ -129,18 +131,18 @@ describe("NoteCard details and actions", () => {
     expect(screen.getByText("Personal")).toBeInTheDocument();
   });
 
-  test("calls onDelete from the direct Delete button and disables it while deleting", async () => {
+  test("calls onDelete from the direct Trash button", async () => {
     const user = userEvent.setup();
     const props = renderCard();
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Trash" }));
     expect(props.onDelete).toHaveBeenCalledWith(baseNote);
   });
 
-  test("shows Deleting... and disables the Delete button while the request is in flight", () => {
+  test("shows Moving... and disables the Trash button while the request is in flight", () => {
     renderCard({ deleting: true });
 
-    expect(screen.getByRole("button", { name: "Deleting..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Moving..." })).toBeDisabled();
   });
 
   test("opens the three-dot menu with secondary actions and moves focus into it", async () => {
@@ -157,10 +159,12 @@ describe("NoteCard details and actions", () => {
     const menu = screen.getByRole("menu", { name: "Actions for Alpha note" });
     const editItem = within(menu).getByRole("menuitem", { name: "Edit note" });
     const pinItem = within(menu).getByRole("menuitem", { name: "Pin note" });
-    const deleteItem = within(menu).getByRole("menuitem", { name: "Delete note" });
+    const archiveItem = within(menu).getByRole("menuitem", { name: "Archive note" });
+    const trashItem = within(menu).getByRole("menuitem", { name: "Move to Trash" });
 
     expect(editItem).toHaveAttribute("href", "/notes/1");
-    expect(deleteItem).toBeInTheDocument();
+    expect(archiveItem).toBeInTheDocument();
+    expect(trashItem).toBeInTheDocument();
     await waitFor(() => expect(editItem).toHaveFocus());
 
     await user.keyboard("{ArrowDown}");
@@ -173,13 +177,25 @@ describe("NoteCard details and actions", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  test("calls onDelete from the menu and closes the menu", async () => {
+  test("calls onArchive from the menu and closes the menu", async () => {
     const user = userEvent.setup();
     const props = renderCard();
 
     await user.click(screen.getByRole("button", { name: "More actions for Alpha note" }));
     const menu = screen.getByRole("menu", { name: "Actions for Alpha note" });
-    await user.click(within(menu).getByRole("menuitem", { name: "Delete note" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Archive note" }));
+
+    expect(props.onArchive).toHaveBeenCalledWith(baseNote);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  test("calls onDelete from the Move to Trash menu item and closes the menu", async () => {
+    const user = userEvent.setup();
+    const props = renderCard();
+
+    await user.click(screen.getByRole("button", { name: "More actions for Alpha note" }));
+    const menu = screen.getByRole("menu", { name: "Actions for Alpha note" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Move to Trash" }));
 
     expect(props.onDelete).toHaveBeenCalledWith(baseNote);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -214,6 +230,76 @@ describe("NoteCard details and actions", () => {
     renderCard({ view: "list" });
 
     expect(document.querySelector(".note-card")).toHaveClass("note-card--list");
+  });
+});
+
+describe("NoteCard archive and trash variants", () => {
+  test("an archived card shows archived metadata and unarchive/move-to-trash actions only", async () => {
+    const user = userEvent.setup();
+    const props = renderCard({
+      note: { ...baseNote, category: "Work", archivedAt: "2026-12-19T09:00:00.000Z" },
+      variant: "archive",
+      onUnarchive: vi.fn(),
+    });
+
+    expect(screen.getByText(/^Archived /)).toHaveAttribute("dateTime", "2026-12-19T09:00:00.000Z");
+    expect(screen.queryByRole("button", { name: "Pin note" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /favorites/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Work")).toBeInTheDocument();
+    expect(screen.getByText("Body text")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Unarchive Alpha note" }));
+    expect(props.onUnarchive).toHaveBeenCalledWith(props.note);
+
+    await user.click(screen.getByRole("button", { name: "More actions for Alpha note" }));
+    const menu = screen.getByRole("menu", { name: "Actions for Alpha note" });
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent.trim())).toEqual([
+      "View note",
+      "Unarchive",
+      "Move to Trash",
+    ]);
+  });
+
+  test("a trashed card distinguishes Restore and Delete permanently actions", async () => {
+    const user = userEvent.setup();
+    const note = { ...baseNote, trashedAt: "2026-12-20T09:00:00.000Z" };
+    const props = renderCard({
+      note,
+      variant: "trash",
+      onRestore: vi.fn(),
+      onDeletePermanently: vi.fn(),
+    });
+
+    expect(screen.getByText(/^Trashed /)).toHaveAttribute("dateTime", "2026-12-20T09:00:00.000Z");
+    expect(screen.queryByRole("button", { name: "Pin note" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Restore Alpha note" }));
+    expect(props.onRestore).toHaveBeenCalledWith(note);
+
+    await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    expect(props.onDeletePermanently).toHaveBeenCalledWith(note);
+
+    await user.click(screen.getByRole("button", { name: "More actions for Alpha note" }));
+    const menu = screen.getByRole("menu", { name: "Actions for Alpha note" });
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent.trim())).toEqual([
+      "View note",
+      "Restore",
+      "Delete permanently",
+    ]);
+  });
+
+  test("disables archive and trash actions while their requests are in flight", () => {
+    renderCard({
+      note: { ...baseNote, trashedAt: "2026-12-20T09:00:00.000Z" },
+      variant: "trash",
+      restoring: true,
+      deletingPermanently: true,
+      onRestore: vi.fn(),
+      onDeletePermanently: vi.fn(),
+    });
+
+    expect(screen.getByRole("button", { name: "Restoring..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Deleting..." })).toBeDisabled();
   });
 });
 

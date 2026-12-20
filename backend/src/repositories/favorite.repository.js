@@ -4,8 +4,11 @@
 const { Op } = require("sequelize");
 const { Favorite, Note } = require("../models");
 
+// Favorites and Recent are normal views: archived or trashed notes must not
+// appear there. Their favorite/activity rows are kept so state returns intact
+// if the note is restored or unarchived.
 function buildNoteWhere(userId, { search, category } = {}) {
-  const where = { userId };
+  const where = { userId, archivedAt: null, trashedAt: null };
 
   if (search) {
     const like = { [Op.like]: `%${search}%` };

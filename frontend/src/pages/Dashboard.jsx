@@ -6,7 +6,7 @@ import Loader from "../components/Loader";
 import NoteCard from "../components/NoteCard";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
-import { deleteNote, getNotes, getNotesStats, setNoteFavorite, setNotePinned } from "../api/notes.api";
+import { getNotes, getNotesStats, setNoteArchived, setNoteFavorite, setNotePinned, trashNote } from "../api/notes.api";
 import { getFirstName, getGreeting } from "../utils/greeting";
 import sortNotes from "../utils/sortNotes";
 import { CATEGORIES } from "../constants/categories";
@@ -36,6 +36,7 @@ export default function Dashboard() {
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [pinningId, setPinningId] = useState(null);
+  const [archivingId, setArchivingId] = useState(null);
   const [favoritePendingIds, setFavoritePendingIds] = useState(() => new Set());
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState(false);
@@ -187,18 +188,44 @@ export default function Dashboard() {
     }
   }
 
+  async function archiveNote(note) {
+    if (archivingId === note.id) return;
+    setArchivingId(note.id);
+    try {
+      await setNoteArchived(note.id, true);
+      setNotes((current) => current.filter((item) => item.id !== note.id));
+      setFlash("Note archived");
+      loadStats();
+    } catch (requestError) {
+      if (requestError?.response?.status === 404) {
+        setNotes((current) => current.filter((item) => item.id !== note.id));
+        setFlash("That note no longer exists");
+      } else {
+        setError(apiErrorMessage(requestError));
+      }
+    } finally {
+      setArchivingId(null);
+    }
+  }
+
   async function confirmDelete() {
     if (!pendingDelete) return;
 
     setDeleting(true);
     try {
-      await deleteNote(pendingDelete.id);
+      await trashNote(pendingDelete.id);
       setNotes((current) => current.filter((note) => note.id !== pendingDelete.id));
-      setFlash("Note deleted");
+      setFlash("Moved to Trash");
       setPendingDelete(null);
       loadStats();
     } catch (requestError) {
-      setError(apiErrorMessage(requestError));
+      if (requestError?.response?.status === 404) {
+        setNotes((current) => current.filter((note) => note.id !== pendingDelete.id));
+        setFlash("That note no longer exists");
+        setPendingDelete(null);
+      } else {
+        setError(apiErrorMessage(requestError));
+      }
     } finally {
       setDeleting(false);
     }
@@ -320,6 +347,8 @@ export default function Dashboard() {
               pinning={pinningId === note.id}
               onToggleFavorite={toggleFavorite}
               favoriting={favoritePendingIds.has(note.id)}
+              onArchive={archiveNote}
+              archiving={archivingId === note.id}
             />
           ))}
         </div>
@@ -327,9 +356,9 @@ export default function Dashboard() {
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}
-        title="Delete this note?"
-        message={pendingDelete ? `"${pendingDelete.title}" will be permanently removed.` : ""}
-        confirmLabel="Delete note"
+        title="Move this note to Trash?"
+        message={pendingDelete ? `"${pendingDelete.title}" will be moved to Trash. You can restore it later.` : ""}
+        confirmLabel="Move to Trash"
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}

@@ -8,6 +8,22 @@ export async function getNotes(search, category) {
   return response.data.data.notes;
 }
 
+export async function getArchivedNotes(search, category) {
+  const params = {};
+  if (search) params.search = search;
+  if (category) params.category = category;
+  const response = await api.get("/notes/archive", { params });
+  return response.data.data.notes;
+}
+
+export async function getTrashedNotes(search, category) {
+  const params = {};
+  if (search) params.search = search;
+  if (category) params.category = category;
+  const response = await api.get("/notes/trash", { params });
+  return response.data.data.notes;
+}
+
 export async function getNote(id) {
   const response = await api.get(`/notes/${id}`);
   return response.data.data.note;
@@ -23,6 +39,7 @@ export async function updateNote(id, { title, content, category }) {
   return response.data.data.note;
 }
 
+// Kept for existing callers: the backend now moves the note to Trash.
 export async function deleteNote(id) {
   await api.delete(`/notes/${id}`);
   return id;
@@ -31,6 +48,36 @@ export async function deleteNote(id) {
 export async function setNotePinned(id, pinned) {
   const response = await api.patch(`/notes/${id}/pin`, { pinned });
   return response.data.data.note;
+}
+
+export async function setNoteArchived(id, archived) {
+  const response = await api.patch(`/notes/${id}/archive`, { archived });
+  return response.data.data.note;
+}
+
+export async function trashNote(id) {
+  const response = await api.patch(`/notes/${id}/trash`);
+  return response.data.data.note;
+}
+
+export async function restoreNote(id) {
+  const response = await api.patch(`/notes/${id}/restore`);
+  return response.data.data.note;
+}
+
+export async function deleteNotePermanently(id) {
+  await api.delete(`/notes/${id}/permanent`);
+  return id;
+}
+
+export async function emptyTrash() {
+  const response = await api.delete("/notes/trash");
+  return response.data.data;
+}
+
+export async function bulkNotes(action, ids) {
+  const response = await api.post("/notes/bulk", { action, ids });
+  return response.data.data;
 }
 
 export async function getNotesStats() {

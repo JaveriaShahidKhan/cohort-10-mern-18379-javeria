@@ -161,15 +161,18 @@ describe("note.service", () => {
     }
   });
 
-  it("deletes an owned note", async () => {
-    const note = fakeNote();
+  it("moves an owned note to Trash instead of deleting it", async () => {
+    const trashedAt = new Date("2026-12-20T10:00:00.000Z");
+    const note = fakeNote({ archivedAt: null, trashedAt: null });
     sinon.stub(noteRepository, "findOneByUser").resolves(note);
-    const remove = sinon.stub(noteRepository, "remove").resolves();
+    const setTrashed = sinon.stub(noteRepository, "setTrashed").resolves({ ...note, trashedAt });
+    const remove = sinon.stub(noteRepository, "remove");
 
-    const deleted = await noteService.remove(1, 5);
+    const trashed = await noteService.remove(1, 5);
 
-    expect(deleted.id).to.equal(5);
-    expect(remove.calledWith(note)).to.equal(true);
+    expect(setTrashed.calledWith(note)).to.equal(true);
+    expect(remove.called).to.equal(false);
+    expect(trashed.trashedAt).to.equal(trashedAt);
   });
 
   it("throws 404 on delete of a missing note", async () => {

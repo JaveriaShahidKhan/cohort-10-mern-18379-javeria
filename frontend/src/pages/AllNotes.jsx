@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Archive,
   Filter,
   LayoutGrid,
   List,
@@ -18,7 +19,7 @@ import FiltersPanel from "../components/FiltersPanel";
 import Loader from "../components/Loader";
 import NoteCard from "../components/NoteCard";
 import { apiErrorMessage } from "../api/axiosInstance";
-import { deleteNote, getNotes, setNoteFavorite, setNotePinned } from "../api/notes.api";
+import { bulkNotes, getNotes, setNoteArchived, setNoteFavorite, setNotePinned, trashNote } from "../api/notes.api";
 import { sortNotesBy } from "../utils/sortNotes";
 import { NOTE_SORT_OPTIONS, persistView, readStoredView } from "../utils/viewPreference";
 import {
@@ -57,6 +58,7 @@ export default function AllNotes() {
   const [pendingBulkDelete, setPendingBulkDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [pinningId, setPinningId] = useState(null);
+  const [archivingId, setArchivingId] = useState(null);
   const [favoritePendingIds, setFavoritePendingIds] = useState(() => new Set());
 
   // Notes are fetched once for this page; search, filters, sort and view all
@@ -265,13 +267,58 @@ export default function AllNotes() {
     }
   }
 
+  async function archiveNote(note) {
+    if (archivingId === note.id) return;
+    setArchivingId(note.id);
+    setActionError("");
+    try {
+      await setNoteArchived(note.id, true);
+      setNotes((current) => current.filter((item) => item.id !== note.id));
+      setSelectedIds((current) => {
+        if (!current.has(note.id)) return current;
+        const next = new Set(current);
+        next.delete(note.id);
+        return next;
+      });
+      setFlash("Note archived");
+    } catch (requestError) {
+      if (requestError?.response?.status === 404) {
+        setNotes((current) => current.filter((item) => item.id !== note.id));
+        setFlash("That note no longer exists");
+      } else {
+        setActionError(apiErrorMessage(requestError));
+      }
+    } finally {
+      setArchivingId(null);
+    }
+  }
+
+  async function bulkArchive() {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+
+    setBulkBusy(true);
+    setActionError("");
+    try {
+      await bulkNotes("archive", ids);
+      setNotes((current) => current.filter((note) => !selectedIds.has(note.id)));
+      setFlash(`${ids.length} ${ids.length === 1 ? "note" : "notes"} archived`);
+      setSelectedIds(new Set());
+      setSelectionMode(false);
+    } catch (requestError) {
+      setActionError(apiErrorMessage(requestError));
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   async function confirmDelete() {
     if (!pendingDelete) return;
 
     setDeleting(true);
     setActionError("");
     try {
-      await deleteNote(pendingDelete.id);
+      await trashNote(pendingDelete.id);
       setNotes((current) => current.filter((note) => note.id !== pendingDelete.id));
       setSelectedIds((current) => {
         if (!current.has(pendingDelete.id)) return current;
@@ -279,10 +326,16 @@ export default function AllNotes() {
         next.delete(pendingDelete.id);
         return next;
       });
-      setFlash("Note deleted");
+      setFlash("Moved to Trash");
       setPendingDelete(null);
     } catch (requestError) {
-      setActionError(apiErrorMessage(requestError));
+      if (requestError?.response?.status === 404) {
+        setNotes((current) => current.filter((note) => note.id !== pendingDelete.id));
+        setFlash("That note no longer exists");
+        setPendingDelete(null);
+      } else {
+        setActionError(apiErrorMessage(requestError));
+      }
     } finally {
       setDeleting(false);
     }
@@ -295,9 +348,9 @@ export default function AllNotes() {
     setBulkBusy(true);
     setActionError("");
     try {
-      await Promise.all(ids.map((id) => deleteNote(id)));
+      await bulkNotes("trash", ids);
       setNotes((current) => current.filter((note) => !selectedIds.has(note.id)));
-      setFlash(`${ids.length} ${ids.length === 1 ? "note" : "notes"} deleted`);
+      setFlash(`${ids.length} ${ids.length === 1 ? "note" : "notes"} moved to Trash`);
       setPendingBulkDelete(false);
       setSelectedIds(new Set());
       setSelectionMode(false);
@@ -464,11 +517,20 @@ export default function AllNotes() {
               <button
                 type="button"
                 className="selection-bar__action"
+                onClick={bulkArchive}
+                disabled={selectedCount === 0 || bulkBusy}
+              >
+                <Archive size={15} aria-hidden="true" />
+                Archive
+              </button>
+              <button
+                type="button"
+                className="selection-bar__action"
                 onClick={() => setPendingBulkDelete(true)}
                 disabled={selectedCount === 0 || bulkBusy}
               >
                 <Trash2 size={15} aria-hidden="true" />
-                Delete
+                Move to Trash
               </button>
               <button type="button" className="selection-bar__exit" onClick={exitSelectionMode} disabled={bulkBusy}>
                 Exit selection
@@ -522,6 +584,8 @@ export default function AllNotes() {
               pinning={pinningId === note.id}
               onToggleFavorite={toggleFavorite}
               favoriting={favoritePendingIds.has(note.id)}
+              onArchive={archiveNote}
+              archiving={archivingId === note.id}
               selectable={selectionMode}
               selected={selectedIds.has(note.id)}
               onSelect={toggleSelectNote}
@@ -543,9 +607,9 @@ export default function AllNotes() {
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}
-        title="Delete this note?"
-        message={pendingDelete ? `"${pendingDelete.title}" will be permanently removed.` : ""}
-        confirmLabel="Delete note"
+        title="Move this note to Trash?"
+        message={pendingDelete ? `"${pendingDelete.title}" will be moved to Trash. You can restore it later.` : ""}
+        confirmLabel="Move to Trash"
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
@@ -553,9 +617,9 @@ export default function AllNotes() {
 
       <ConfirmDialog
         open={pendingBulkDelete}
-        title={`Delete ${selectedCount} ${selectedCount === 1 ? "note" : "notes"}?`}
-        message="The selected notes will be permanently removed."
-        confirmLabel={selectedCount === 1 ? "Delete note" : "Delete selected notes"}
+        title={`Move ${selectedCount} ${selectedCount === 1 ? "note" : "notes"} to Trash?`}
+        message="The selected notes will be moved to Trash. You can restore them later."
+        confirmLabel={selectedCount === 1 ? "Move to Trash" : "Move selected to Trash"}
         busy={bulkBusy}
         onConfirm={confirmBulkDelete}
         onCancel={() => setPendingBulkDelete(false)}

@@ -12,6 +12,20 @@ export const RECENT_SORT_OPTIONS = [
   { value: "oldest", label: "Oldest First" },
 ];
 
+export const ARCHIVE_SORT_OPTIONS = [
+  { value: "archived", label: "Recently Archived" },
+  { value: "archived-oldest", label: "Least Recently Archived" },
+  { value: "updated", label: "Recently Updated" },
+  { value: "newest", label: "Newest First" },
+];
+
+export const TRASH_SORT_OPTIONS = [
+  { value: "trashed", label: "Recently Trashed" },
+  { value: "trashed-oldest", label: "Least Recently Trashed" },
+  { value: "updated", label: "Recently Updated" },
+  { value: "newest", label: "Newest First" },
+];
+
 export const VIEW_OPTIONS = ["grid", "list"];
 
 export function readStoredView(key, fallback = "grid") {

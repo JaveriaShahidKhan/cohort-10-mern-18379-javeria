@@ -100,4 +100,17 @@ describe("sortNotesBy", () => {
     expect(result).not.toBe(notes);
     expect(notes.map((note) => note.id)).toEqual([1, 2, 3, 4]);
   });
+
+  test("sorts by archive and trash timestamps in both directions", () => {
+    const managed = [
+      { id: 1, archivedAt: "2026-12-18T10:00:00.000Z", trashedAt: "2026-12-18T10:00:00.000Z" },
+      { id: 2, archivedAt: "2026-12-20T10:00:00.000Z", trashedAt: "2026-12-20T10:00:00.000Z" },
+      { id: 3, archivedAt: "2026-12-19T10:00:00.000Z", trashedAt: "2026-12-19T10:00:00.000Z" },
+    ];
+
+    expect(sortNotesBy(managed, "archived").map((note) => note.id)).toEqual([2, 3, 1]);
+    expect(sortNotesBy(managed, "archived-oldest").map((note) => note.id)).toEqual([1, 3, 2]);
+    expect(sortNotesBy(managed, "trashed").map((note) => note.id)).toEqual([2, 3, 1]);
+    expect(sortNotesBy(managed, "trashed-oldest").map((note) => note.id)).toEqual([1, 3, 2]);
+  });
 });

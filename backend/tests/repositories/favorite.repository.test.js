@@ -24,7 +24,7 @@ describe("favorite.repository", () => {
     expect(include.model).to.equal(Note);
     expect(include.as).to.equal("note");
     expect(include.required).to.equal(true);
-    expect(include.where).to.deep.equal({ userId: 7 });
+    expect(include.where).to.deep.equal({ userId: 7, archivedAt: null, trashedAt: null });
   });
 
   it("findByUser combines search and category on the note join", async () => {

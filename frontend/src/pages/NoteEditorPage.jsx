@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Archive, ArchiveRestore, RotateCcw, Trash2 } from "lucide-react";
 import Alert from "../components/Alert";
+import ConfirmDialog from "../components/ConfirmDialog";
 import Loader from "../components/Loader";
 import NoteEditor from "../components/NoteEditor";
 import { apiErrorMessage } from "../api/axiosInstance";
-import { createNote, getNote, recordNoteViewOnce, updateNote } from "../api/notes.api";
+import {
+  createNote,
+  deleteNotePermanently,
+  getNote,
+  recordNoteViewOnce,
+  restoreNote,
+  setNoteArchived,
+  trashNote,
+  updateNote,
+} from "../api/notes.api";
 import { CATEGORIES, DEFAULT_CATEGORY } from "../constants/categories";
 
 export default function NoteEditorPage() {
@@ -22,10 +33,19 @@ export default function NoteEditorPage() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [category, setCategory] = useState(initialCategory);
+  const [archivedAt, setArchivedAt] = useState(null);
+  const [trashedAt, setTrashedAt] = useState(null);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
+  const [pendingAction, setPendingAction] = useState("");
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [confirmAction, setConfirmAction] = useState(null);
+
+  const readOnly = Boolean(archivedAt || trashedAt);
+  const isTrashed = Boolean(trashedAt);
+  const isArchived = Boolean(archivedAt) && !isTrashed;
 
   const handleContentChange = useCallback((html) => setContent(html), []);
 
@@ -42,10 +62,16 @@ export default function NoteEditorPage() {
         setTitle(note.title);
         setContent(note.content || "");
         setCategory(note.category || DEFAULT_CATEGORY);
+        setArchivedAt(note.archivedAt || null);
+        setTrashedAt(note.trashedAt || null);
         setError("");
-        // Record the open once per view; tracking failures must never stop the
-        // editor from working (the note may have just been deleted elsewhere).
-        recordNoteViewOnce(id).catch(() => {});
+        setActionError("");
+        // Record the open once per view, but only for active notes: archived
+        // and trashed notes should not enter Recent. Tracking failures must
+        // never stop the editor from working.
+        if (!note.archivedAt && !note.trashedAt) {
+          recordNoteViewOnce(id).catch(() => {});
+        }
       } catch (requestError) {
         if (!signal?.cancelled) setLoadError(apiErrorMessage(requestError));
       } finally {
@@ -67,6 +93,7 @@ export default function NoteEditorPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (readOnly) return;
 
     if (!title.trim()) {
       setError("Give the note a title before saving");
@@ -88,15 +115,61 @@ export default function NoteEditorPage() {
     }
   }
 
+  async function runLifecycleAction(action, request, destination, flashMessage) {
+    if (isNew || pendingAction) return;
+    setPendingAction(action);
+    setActionError("");
+
+    try {
+      await request();
+      navigate(destination, { replace: true, state: { flash: flashMessage } });
+    } catch (requestError) {
+      setActionError(apiErrorMessage(requestError));
+      setPendingAction("");
+    }
+  }
+
+  async function handleConfirmDanger() {
+    if (!confirmAction || pendingAction) return;
+    const action = confirmAction;
+    setPendingAction(action);
+    setActionError("");
+
+    try {
+      if (action === "trash") {
+        await trashNote(id);
+        navigate("/trash", { replace: true, state: { flash: "Moved to Trash" } });
+      } else {
+        await deleteNotePermanently(id);
+        navigate("/trash", { replace: true, state: { flash: "Note permanently deleted" } });
+      }
+    } catch (requestError) {
+      setActionError(apiErrorMessage(requestError));
+      setConfirmAction(null);
+      setPendingAction("");
+    }
+  }
+
+  const backTo = isTrashed ? "/trash" : isArchived ? "/archive" : "/";
+  const backLabel = isTrashed ? "Back to Trash" : isArchived ? "Back to Archive" : "Back to your notes";
+  const pageTitle = isNew
+    ? "New note"
+    : isTrashed
+      ? "Note in Trash"
+      : isArchived
+        ? "Archived note"
+        : "Edit note";
+  const busy = saving || Boolean(pendingAction);
+
   const pageHeader = (
     <header className="page__header">
       <div>
         <p className="muted">
-          <Link className="back-link" to="/">
-            &larr; Back to your notes
+          <Link className="back-link" to={backTo}>
+            &larr; {backLabel}
           </Link>
         </p>
-        <h1>{isNew ? "New note" : "Edit note"}</h1>
+        <h1>{pageTitle}</h1>
       </div>
     </header>
   );
@@ -135,6 +208,69 @@ export default function NoteEditorPage() {
     <main className="page">
       {pageHeader}
 
+      {isArchived ? (
+        <div className="note-state-banner" role="status">
+          <Archive size={18} aria-hidden="true" />
+          <p>This note is in Archive. Unarchive it to edit again.</p>
+          <div className="note-state-banner__actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() =>
+                runLifecycleAction(
+                  "unarchive",
+                  () => setNoteArchived(id, false),
+                  "/",
+                  "Note unarchived",
+                )
+              }
+              disabled={busy}
+            >
+              <ArchiveRestore size={16} aria-hidden="true" />
+              {pendingAction === "unarchive" ? "Unarchiving..." : "Unarchive"}
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--danger-ghost"
+              onClick={() => setConfirmAction("trash")}
+              disabled={busy}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              Move to Trash
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {isTrashed ? (
+        <div className="note-state-banner note-state-banner--danger" role="status">
+          <Trash2 size={18} aria-hidden="true" />
+          <p>This note is in Trash. Restore it to edit again, or delete it permanently.</p>
+          <div className="note-state-banner__actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => runLifecycleAction("restore", () => restoreNote(id), "/", "Note restored")}
+              disabled={busy}
+            >
+              <RotateCcw size={16} aria-hidden="true" />
+              {pendingAction === "restore" ? "Restoring..." : "Restore"}
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={() => setConfirmAction("permanent")}
+              disabled={busy}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              Delete Permanently
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <Alert>{actionError}</Alert>
+
       <form className="card card__body" onSubmit={handleSubmit}>
         <label htmlFor="title">Title</label>
         <input
@@ -144,7 +280,7 @@ export default function NoteEditorPage() {
           maxLength={200}
           placeholder="A short title"
           onChange={(event) => setTitle(event.target.value)}
-          disabled={saving}
+          disabled={busy || readOnly}
         />
 
         <label htmlFor="category">Category</label>
@@ -152,7 +288,7 @@ export default function NoteEditorPage() {
           id="category"
           value={category}
           onChange={(event) => setCategory(event.target.value)}
-          disabled={saving}
+          disabled={busy || readOnly}
         >
           {CATEGORIES.map((name) => (
             <option key={name} value={name}>
@@ -162,24 +298,75 @@ export default function NoteEditorPage() {
         </select>
 
         <label id="content-editor-label">Content</label>
-        <NoteEditor value={content} onChange={handleContentChange} disabled={saving} />
+        <NoteEditor value={content} onChange={handleContentChange} disabled={busy || readOnly} />
 
         <Alert>{error}</Alert>
 
-        <div className="page__actions">
-          <button type="submit" className="btn btn--primary" disabled={saving}>
-            {saving ? "Saving..." : "Save note"}
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost"
-            onClick={() => navigate("/")}
-            disabled={saving}
-          >
-            Cancel
-          </button>
-        </div>
+        {readOnly ? (
+          <div className="page__actions">
+            <Link className="btn btn--ghost" to={backTo}>
+              {backLabel}
+            </Link>
+          </div>
+        ) : (
+          <div className="page__actions">
+            <button type="submit" className="btn btn--primary" disabled={busy}>
+              {saving ? "Saving..." : "Save note"}
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => navigate("/")}
+              disabled={busy}
+            >
+              Cancel
+            </button>
+            {!isNew ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() =>
+                    runLifecycleAction(
+                      "archive",
+                      () => setNoteArchived(id, true),
+                      "/archive",
+                      "Note archived",
+                    )
+                  }
+                  disabled={busy}
+                >
+                  <Archive size={16} aria-hidden="true" />
+                  {pendingAction === "archive" ? "Archiving..." : "Archive"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--danger-ghost"
+                  onClick={() => setConfirmAction("trash")}
+                  disabled={busy}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  Move to Trash
+                </button>
+              </>
+            ) : null}
+          </div>
+        )}
       </form>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction === "permanent" ? "Delete permanently?" : "Move this note to Trash?"}
+        message={
+          confirmAction === "permanent"
+            ? `"${title}" will be permanently deleted. This cannot be undone.`
+            : `"${title}" will be moved to Trash. You can restore it later.`
+        }
+        confirmLabel={confirmAction === "permanent" ? "Delete Permanently" : "Move to Trash"}
+        busy={Boolean(pendingAction)}
+        onConfirm={handleConfirmDanger}
+        onCancel={() => setConfirmAction(null)}
+      />
     </main>
   );
 }

@@ -12,8 +12,10 @@ function retentionCutoff(now = new Date()) {
   return new Date(now.getTime() - RETENTION_DAYS * DAY_MS);
 }
 
+// Only active notes belong in Recent; archived and trashed notes are excluded
+// without deleting their activity rows, so restoring an unarchived note is safe.
 function buildNoteWhere(userId, { search, category } = {}) {
-  const where = { userId };
+  const where = { userId, archivedAt: null, trashedAt: null };
 
   if (search) {
     const like = { [Op.like]: `%${search}%` };

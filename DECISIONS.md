@@ -215,8 +215,12 @@ Phase 5 adds `favorites` and `recent_notes` rather than more columns on `notes`:
   the single row for that pair, so reopening moves the note to the top instead
   of adding a duplicate. Retention is bounded at 90 days and 100 entries per
   user; history is pruned on each view and old rows are excluded from reads.
-  Deleting a note or user cascades the activity rows, and the read query joins
-  the note with the same user id, so deleted or inaccessible notes never show.
+  Favorites and recent-note reads join only active notes (`archived_at` and
+  `trashed_at` NULL), so archiving or trashing a note removes it from both
+  normal views while keeping its favorite/activity rows intact for a later
+  restore. Deleting a note or user cascades the activity rows, and the read
+  query joins the note with the same user id, so deleted or inaccessible notes
+  never show.
 - Note payloads now include a computed `isFavorite` boolean for the caller.
   It is loaded with a user-filtered include on list/detail queries (no N+1
   query), and `Note.prototype.toJSON` strips the join object before responding.
@@ -232,11 +236,49 @@ Phase 5 adds `favorites` and `recent_notes` rather than more columns on `notes`:
 Trying to add two tables through boot-time `sequelize.sync()` would leave no
 record of what ran and could eventually tempt `sync({ alter: true })`. Instead
 `backend/migrations/*.sql` are applied in filename order by `config/migrate.js`
-and recorded in `schema_migrations`; migrations are idempotent (`IF NOT EXISTS`)
-and a migration that fails is not recorded, so the next boot retries it. The
+and recorded in `schema_migrations`; the baseline and Phase 5 migrations use
+`IF NOT EXISTS`, Phase 6's `ALTER TABLE` runs once and is recorded so a failed
+migration is retried on the next boot while an applied one is skipped. The
 Dockerfile and `.dockerignore` now include `migrations/`. The baseline
 migration creates the pre-Phase-5 tables for a fresh database; existing
 databases no-op on `IF NOT EXISTS` and keep their data. `ensureSchema()` stays
 after migrations only as the legacy guard for old `notes` tables missing
 `pinned`/`category`. `DB_SYNC=true` now means "apply pending migrations on
 boot" (kept for existing env files).
+
+## D-023 - Archive and Trash are mutually exclusive timestamps on `notes`
+
+Archiving and trashing are soft states on the existing note row, not a separate
+table or a status string. Migration `003_phase6_archive_and_trash.sql` adds
+nullable `archived_at` and `trashed_at` `DATETIME(6)` columns and a composite
+`(user_id, trashed_at, archived_at)` index. A note is active when both are NULL,
+archived when only `archived_at` is set, and in Trash when `trashed_at` is set
+(trashing clears `archived_at`, so Trash is always a single flat list).
+Restoring clears `trashed_at` and returns the note to active notes. `GET /notes`,
+stats, Favorites and Recent read active rows only; `GET /notes/archive` and
+`GET /notes/trash` read their own state; `GET /notes/:id` still returns an owned
+note in any state so the editor can show state actions. Archived and trashed
+notes are read-only for now: `PUT`, pin, favorite and view tracking return 409
+until the note is active again (ownership failures stay 404 everywhere).
+
+Deletion never destroys a note by accident. The legacy `DELETE /notes/:id`
+contract now moves the note to Trash; permanent deletion is a separate,
+explicit `DELETE /notes/:id/permanent` that only accepts trashed notes (409
+otherwise), and `DELETE /notes/trash` empties only the caller's Trash and
+returns `{ deletedCount }`. Bulk actions use `POST /notes/bulk` with
+`{ action, ids }` (archive, unarchive, trash, restore, delete; 1–100 unique
+positive ids). The service runs the bulk lookup (`SELECT ... FOR UPDATE`),
+state validation and update inside one transaction, so a missing/foreign id
+returns 404 and a mixed-state request returns 409 without applying any partial
+change. All queries stay scoped by `user_id` in the repository.
+
+On the frontend, `Archive` and `Trash` are real sidebar routes backed by a
+shared `ManagedNotesPage` component (search, filter, sort, grid/list, selection,
+bulk actions, loading/error/empty states). `NoteCard` gained `archive` and
+`trash` variants: archived cards offer Unarchive / Move to Trash, trashed cards
+offer Restore / Delete permanently (danger styled), and active cards gained
+Archive while their delete action now says Move to Trash. Confirmation dialogs
+cover single/bulk moves to Trash, permanent deletes and Empty Trash; successful
+actions show a flash message and pending ids prevent duplicate requests.
+`NoteEditorPage` shows read-only state banners with the matching actions and
+hides Save for archived/trashed notes.
