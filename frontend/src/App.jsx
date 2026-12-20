@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Loader from "./components/Loader";
 import ProtectedLayout from "./components/ProtectedLayout";
 import { AuthProvider } from "./context/AuthContext";
+import AllNotes from "./pages/AllNotes";
 import Dashboard from "./pages/Dashboard";
 import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
@@ -27,8 +28,7 @@ export default function App() {
 
             <Route element={<ProtectedLayout />}>
               <Route path="/" element={<Dashboard />} />
-              {/* All Notes reuses the notes dashboard list until a dedicated page exists. */}
-              <Route path="/notes" element={<Dashboard />} />
+              <Route path="/notes" element={<AllNotes />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/notes/new" element={<NoteEditorPage />} />
               <Route path="/notes/:id" element={<NoteEditorPage />} />

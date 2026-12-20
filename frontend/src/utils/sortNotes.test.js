@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import sortNotes from "./sortNotes";
+import sortNotes, { sortNotesBy } from "./sortNotes";
 
 describe("sortNotes", () => {
   test("puts pinned notes first, newest update first inside each group", () => {
@@ -31,5 +31,65 @@ describe("sortNotes", () => {
 
     expect(result).not.toBe(notes);
     expect(result).toHaveLength(1);
+  });
+});
+
+describe("sortNotesBy", () => {
+  const notes = [
+    {
+      id: 1,
+      title: "Beta",
+      pinned: false,
+      createdAt: "2026-12-10T10:00:00.000Z",
+      updatedAt: "2026-12-15T10:00:00.000Z",
+    },
+    {
+      id: 2,
+      title: "alpha",
+      pinned: true,
+      createdAt: "2026-12-14T10:00:00.000Z",
+      updatedAt: "2026-12-14T10:00:00.000Z",
+    },
+    {
+      id: 3,
+      title: "Gamma",
+      pinned: false,
+      createdAt: "2026-12-01T10:00:00.000Z",
+      updatedAt: "2026-12-05T10:00:00.000Z",
+    },
+    {
+      id: 4,
+      title: "Delta",
+      pinned: false,
+      createdAt: "2026-12-12T10:00:00.000Z",
+      updatedAt: "2026-12-16T10:00:00.000Z",
+    },
+  ];
+
+  test("sorts by most recently updated by default", () => {
+    expect(sortNotesBy(notes).map((note) => note.id)).toEqual([4, 1, 2, 3]);
+  });
+
+  test("sorts by most recently created", () => {
+    expect(sortNotesBy(notes, "created").map((note) => note.id)).toEqual([2, 4, 1, 3]);
+  });
+
+  test("sorts oldest created notes first", () => {
+    expect(sortNotesBy(notes, "oldest").map((note) => note.id)).toEqual([3, 1, 4, 2]);
+  });
+
+  test("sorts alphabetically case-insensitively", () => {
+    expect(sortNotesBy(notes, "alpha").map((note) => note.title)).toEqual([
+      "alpha",
+      "Beta",
+      "Delta",
+      "Gamma",
+    ]);
+  });
+
+  test("does not mutate the input array", () => {
+    const result = sortNotesBy(notes, "alpha");
+    expect(result).not.toBe(notes);
+    expect(notes.map((note) => note.id)).toEqual([1, 2, 3, 4]);
   });
 });

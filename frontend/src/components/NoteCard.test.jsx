@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import NoteCard from "./NoteCard";
@@ -65,5 +65,111 @@ describe("NoteCard pin icon", () => {
     renderCard({ pinning: true });
 
     expect(screen.getByRole("button", { name: "Pin note" })).toBeDisabled();
+  });
+});
+
+describe("NoteCard details and actions", () => {
+  test("shows the title, stripped preview, category badge, updated date and edit link", () => {
+    renderCard({ note: { ...baseNote, category: "Work", content: "<p>Body <strong>text</strong></p>" } });
+
+    expect(screen.getByRole("heading", { name: "Alpha note" })).toBeInTheDocument();
+    expect(screen.getByText("Body text")).toBeInTheDocument();
+    expect(screen.getByText("Work")).toBeInTheDocument();
+    expect(screen.getByText(/^Updated /)).toHaveAttribute("dateTime", baseNote.updatedAt);
+    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/notes/1");
+    expect(screen.getByRole("link", { name: /Alpha note/ })).toHaveAttribute("href", "/notes/1");
+  });
+
+  test("defaults the category badge to Personal when a note has none", () => {
+    renderCard({ note: { ...baseNote, category: undefined } });
+
+    expect(screen.getByText("Personal")).toBeInTheDocument();
+  });
+
+  test("calls onDelete from the direct Delete button and disables it while deleting", async () => {
+    const user = userEvent.setup();
+    const props = renderCard();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(props.onDelete).toHaveBeenCalledWith(baseNote);
+  });
+
+  test("shows Deleting... and disables the Delete button while the request is in flight", () => {
+    renderCard({ deleting: true });
+
+    expect(screen.getByRole("button", { name: "Deleting..." })).toBeDisabled();
+  });
+
+  test("opens the three-dot menu with secondary actions and moves focus into it", async () => {
+    const user = userEvent.setup();
+    const props = renderCard();
+    const trigger = screen.getByRole("button", { name: "More actions for Alpha note" });
+
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(trigger);
+
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const menu = screen.getByRole("menu", { name: "Actions for Alpha note" });
+    const editItem = within(menu).getByRole("menuitem", { name: "Edit note" });
+    const pinItem = within(menu).getByRole("menuitem", { name: "Pin note" });
+    const deleteItem = within(menu).getByRole("menuitem", { name: "Delete note" });
+
+    expect(editItem).toHaveAttribute("href", "/notes/1");
+    expect(deleteItem).toBeInTheDocument();
+    await waitFor(() => expect(editItem).toHaveFocus());
+
+    await user.keyboard("{ArrowDown}");
+    expect(pinItem).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(editItem).toHaveFocus();
+
+    await user.click(pinItem);
+    expect(props.onTogglePin).toHaveBeenCalledWith(baseNote);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  test("calls onDelete from the menu and closes the menu", async () => {
+    const user = userEvent.setup();
+    const props = renderCard();
+
+    await user.click(screen.getByRole("button", { name: "More actions for Alpha note" }));
+    const menu = screen.getByRole("menu", { name: "Actions for Alpha note" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Delete note" }));
+
+    expect(props.onDelete).toHaveBeenCalledWith(baseNote);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  test("closes the menu on Escape and returns focus to the trigger", async () => {
+    const user = userEvent.setup();
+    renderCard();
+    const trigger = screen.getByRole("button", { name: "More actions for Alpha note" });
+
+    await user.click(trigger);
+    await screen.findByRole("menu", { name: "Actions for Alpha note" });
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  test("closes the menu when clicking outside of it", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    await user.click(screen.getByRole("button", { name: "More actions for Alpha note" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+
+    fireEvent.pointerDown(document.body);
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  test("uses the compact list layout when view is list", () => {
+    renderCard({ view: "list" });
+
+    expect(document.querySelector(".note-card")).toHaveClass("note-card--list");
   });
 });
