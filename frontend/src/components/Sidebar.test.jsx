@@ -30,6 +30,8 @@ function renderSidebar(initialEntries = ["/"]) {
         <Route path="/notes" element={<p>all notes page</p>} />
         <Route path="/favorites" element={<p>favorites page</p>} />
         <Route path="/recent" element={<p>recent page</p>} />
+        <Route path="/archive" element={<p>archive page</p>} />
+        <Route path="/trash" element={<p>trash page</p>} />
         <Route path="/notes/new" element={<p>new note page</p>} />
         <Route path="/notes/:id" element={<p>note editor page</p>} />
         <Route path="/profile" element={<p>profile page</p>} />
@@ -60,8 +62,9 @@ describe("Sidebar", () => {
     expect(within(sidebar).queryByLabelText("Recent (coming soon)")).not.toBeInTheDocument();
 
     const organization = within(sidebar).getByRole("navigation", { name: "Organization" });
-    expect(within(organization).getByLabelText("Archive (coming soon)")).toBeInTheDocument();
-    expect(within(organization).getByLabelText("Trash (coming soon)")).toBeInTheDocument();
+    expect(within(organization).getByRole("link", { name: "Archive" })).toHaveAttribute("href", "/archive");
+    expect(within(organization).getByRole("link", { name: "Trash" })).toHaveAttribute("href", "/trash");
+    expect(within(organization).queryByText(/coming soon/i)).not.toBeInTheDocument();
 
     const productivity = within(sidebar).getByRole("navigation", { name: "AI and productivity" });
     expect(within(productivity).getByLabelText("AI Assistant (coming soon)")).toBeInTheDocument();
@@ -95,7 +98,7 @@ describe("Sidebar", () => {
     expect(within(sidebar).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
   });
 
-  test("highlights Favorites on /favorites and Recent on /recent only", () => {
+  test("highlights Favorites, Recent, Archive and Trash on their own routes only", async () => {
     const { unmount } = render(
       <MemoryRouter initialEntries={["/favorites"]}>
         <Sidebar />
@@ -115,6 +118,24 @@ describe("Sidebar", () => {
     sidebar = desktopSidebar();
     expect(within(sidebar).getByRole("link", { name: "Recent" })).toHaveAttribute("aria-current", "page");
     expect(within(sidebar).getByRole("link", { name: "Favorites" })).not.toHaveAttribute("aria-current");
+  });
+
+  test("navigates to Archive and Trash and highlights them", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+
+    const organization = within(desktopSidebar()).getByRole("navigation", { name: "Organization" });
+    await user.click(within(organization).getByRole("link", { name: "Archive" }));
+    expect(await screen.findByText("archive page")).toBeInTheDocument();
+    expect(
+      within(desktopSidebar())
+        .getByRole("navigation", { name: "Organization" })
+        .querySelector('[href="/archive"]'),
+    ).toHaveAttribute("aria-current", "page");
+
+    await user.click(within(desktopSidebar()).getByRole("link", { name: "Trash" }));
+    expect(await screen.findByText("trash page")).toBeInTheDocument();
+    expect(within(desktopSidebar()).getByRole("link", { name: "Trash" })).toHaveAttribute("aria-current", "page");
   });
 
   test("navigates to Favorites and Recent from the sidebar", async () => {
@@ -206,7 +227,8 @@ describe("Sidebar", () => {
         "All Notes",
         "Favorites",
         "Recent",
-        "Archive — coming soon",
+        "Archive",
+        "Trash",
         "AI Assistant — coming soon",
         "Profile",
         "Settings — coming soon",

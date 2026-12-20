@@ -87,18 +87,59 @@ const favoriteRules = [
     .toBoolean(),
 ];
 
-// Literal paths ("/stats", "/favorites", "/recent") must be declared before
-// "/:id", otherwise Express matches them as an id and id validation rejects them.
+const archiveRules = [
+  ...idRule,
+  body("archived")
+    .exists({ values: "null" })
+    .withMessage("archived is required")
+    .bail()
+    .isBoolean()
+    .withMessage("archived must be true or false")
+    .toBoolean(),
+];
+
+const bulkRules = [
+  body("action")
+    .exists({ values: "null" })
+    .withMessage("action is required")
+    .bail()
+    .isIn(["archive", "unarchive", "trash", "restore", "delete"])
+    .withMessage("action must be one of: archive, unarchive, trash, restore, delete"),
+  body("ids")
+    .exists({ values: "null" })
+    .withMessage("ids is required")
+    .bail()
+    .isArray({ min: 1, max: 100 })
+    .withMessage("ids must be an array of 1 to 100 note ids")
+    .bail()
+    .custom((ids) => {
+      if (new Set(ids).size !== ids.length) throw new Error("ids must be unique");
+      return true;
+    }),
+  body("ids.*").isInt({ min: 1 }).withMessage("each id must be a positive integer").toInt(),
+];
+
+// Literal paths ("/stats", "/favorites", "/recent", "/archive", "/trash",
+// "/bulk") must be declared before "/:id", otherwise Express matches them as
+// an id and id validation rejects them.
 router.get("/", validate(searchRules), noteController.list);
 router.get("/stats", noteController.stats);
 router.get("/favorites", validate(searchRules), noteController.favorites);
 router.get("/recent", validate(searchRules), noteController.recent);
+router.get("/archive", validate(searchRules), noteController.archived);
+router.get("/trash", validate(searchRules), noteController.trashList);
+router.post("/bulk", validate(bulkRules), noteController.bulk);
+router.delete("/trash", noteController.emptyTrash);
 router.get("/:id", validate(idRule), noteController.getOne);
 router.post("/", validate(createRules), noteController.create);
 router.put("/:id", validate(updateRules), noteController.update);
 router.patch("/:id/pin", validate(pinRules), noteController.pin);
 router.patch("/:id/favorite", validate(favoriteRules), noteController.favorite);
+router.patch("/:id/archive", validate(archiveRules), noteController.archive);
+router.patch("/:id/trash", validate(idRule), noteController.trash);
+router.patch("/:id/restore", validate(idRule), noteController.restore);
 router.post("/:id/view", validate(idRule), noteController.view);
+router.delete("/:id/permanent", validate(idRule), noteController.permanentRemove);
 router.delete("/:id", validate(idRule), noteController.remove);
 
 module.exports = router;

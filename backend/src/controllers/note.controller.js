@@ -11,6 +11,22 @@ const list = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { notes } });
 });
 
+const archived = asyncHandler(async (req, res) => {
+  const notes = await noteService.listArchived(req.user.id, {
+    search: req.query.search,
+    category: req.query.category,
+  });
+  res.json({ success: true, data: { notes } });
+});
+
+const trashList = asyncHandler(async (req, res) => {
+  const notes = await noteService.listTrash(req.user.id, {
+    search: req.query.search,
+    category: req.query.category,
+  });
+  res.json({ success: true, data: { notes } });
+});
+
 const getOne = asyncHandler(async (req, res) => {
   const note = await noteService.getOne(req.user.id, Number(req.params.id));
   res.json({ success: true, data: { note } });
@@ -33,8 +49,59 @@ const update = asyncHandler(async (req, res) => {
 const remove = asyncHandler(async (req, res) => {
   const note = await noteService.remove(req.user.id, Number(req.params.id));
 
-  logger.info({ userId: req.user.id, noteId: note.id }, "note deleted");
+  logger.info({ userId: req.user.id, noteId: note.id }, "note moved to trash");
   res.json({ success: true, data: { id: note.id } });
+});
+
+const trash = asyncHandler(async (req, res) => {
+  const note = await noteService.trash(req.user.id, Number(req.params.id));
+
+  logger.info({ userId: req.user.id, noteId: note.id }, "note moved to trash");
+  res.json({ success: true, data: { note } });
+});
+
+const restore = asyncHandler(async (req, res) => {
+  const note = await noteService.restore(req.user.id, Number(req.params.id));
+
+  logger.info({ userId: req.user.id, noteId: note.id }, "note restored from trash");
+  res.json({ success: true, data: { note } });
+});
+
+const permanentRemove = asyncHandler(async (req, res) => {
+  const note = await noteService.permanentRemove(req.user.id, Number(req.params.id));
+
+  logger.info({ userId: req.user.id, noteId: note.id }, "note permanently deleted");
+  res.json({ success: true, data: { id: note.id } });
+});
+
+const emptyTrash = asyncHandler(async (req, res) => {
+  const result = await noteService.emptyTrash(req.user.id);
+
+  logger.info({ userId: req.user.id, deletedCount: result.deletedCount }, "trash emptied");
+  res.json({ success: true, data: result });
+});
+
+const archive = asyncHandler(async (req, res) => {
+  const note = await noteService.archive(req.user.id, Number(req.params.id), req.body.archived);
+
+  logger.info(
+    { userId: req.user.id, noteId: note.id, archived: Boolean(note.archivedAt) },
+    req.body.archived ? "note archived" : "note unarchived",
+  );
+  res.json({ success: true, data: { note } });
+});
+
+const bulk = asyncHandler(async (req, res) => {
+  const result = await noteService.bulkAction(req.user.id, {
+    ids: req.body.ids,
+    action: req.body.action,
+  });
+
+  logger.info(
+    { userId: req.user.id, action: result.action, affectedCount: result.affectedCount },
+    "bulk note action completed",
+  );
+  res.json({ success: true, data: result });
 });
 
 const pin = asyncHandler(async (req, res) => {
@@ -85,4 +152,24 @@ const view = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { view: recentView } });
 });
 
-module.exports = { list, getOne, stats, create, update, remove, pin, favorites, recent, favorite, view };
+module.exports = {
+  list,
+  archived,
+  trashList,
+  getOne,
+  stats,
+  create,
+  update,
+  remove,
+  trash,
+  restore,
+  permanentRemove,
+  emptyTrash,
+  archive,
+  bulk,
+  pin,
+  favorites,
+  recent,
+  favorite,
+  view,
+};

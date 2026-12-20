@@ -31,10 +31,23 @@ module.exports = (sequelize) => {
         allowNull: false,
         defaultValue: "Personal",
       },
+      archivedAt: {
+        type: DataTypes.DATE(6),
+        allowNull: true,
+        field: "archived_at",
+      },
+      trashedAt: {
+        type: DataTypes.DATE(6),
+        allowNull: true,
+        field: "trashed_at",
+      },
     },
     {
       tableName: "notes",
-      indexes: [{ fields: ["user_id"] }],
+      indexes: [
+        { fields: ["user_id"] },
+        { fields: ["user_id", "trashed_at", "archived_at"], name: "notes_user_archive_trash_idx" },
+      ],
     },
   );
 

@@ -1,5 +1,7 @@
 // Notes rules: sanitising rich text, keeping every query scoped to the owner and
-// turning "not yours" into 404 so note ids cannot be probed.
+// turning "not yours" into 404 so note ids cannot be probed. Archive and Trash
+// are soft states on the note; only an explicit permanent-delete action removes
+// a row from the database.
 const sanitizeHtml = require("sanitize-html");
 const AppError = require("../utils/AppError");
 const { CATEGORIES, DEFAULT_CATEGORY } = require("../constants/categories");
@@ -19,6 +21,8 @@ const SANITIZE_OPTIONS = {
   allowedSchemes: ["http", "https", "mailto"],
 };
 
+const BULK_ACTIONS = ["archive", "unarchive", "trash", "restore", "delete"];
+
 function sanitizeContent(content) {
   return sanitizeHtml(content ?? "", SANITIZE_OPTIONS);
 }
@@ -36,8 +40,24 @@ function serializeNote(note, overrides = {}) {
   return { ...plain, ...overrides };
 }
 
+function isTrashed(note) {
+  return Boolean(note?.trashedAt);
+}
+
+function isArchived(note) {
+  return Boolean(note?.archivedAt);
+}
+
 function list(userId, { search, category } = {}) {
   return noteRepository.findAllByUser(userId, search, category || undefined);
+}
+
+function listArchived(userId, { search, category } = {}) {
+  return noteRepository.findArchivedByUser(userId, search, category || undefined);
+}
+
+function listTrash(userId, { search, category } = {}) {
+  return noteRepository.findTrashedByUser(userId, search, category || undefined);
 }
 
 async function getOne(userId, id) {
@@ -57,6 +77,9 @@ function create(userId, { title, content, category }) {
 
 async function update(userId, id, values) {
   const note = await getOne(userId, id);
+  if (isTrashed(note)) throw AppError.conflict("Restore this note from Trash before editing");
+  if (isArchived(note)) throw AppError.conflict("Unarchive this note before editing");
+
   const patch = {};
 
   if (values.title !== undefined) patch.title = values.title.trim();
@@ -66,16 +89,128 @@ async function update(userId, id, values) {
   return noteRepository.update(note, patch);
 }
 
-async function remove(userId, id) {
+async function trash(userId, id) {
   const note = await getOne(userId, id);
+  if (isTrashed(note)) return serializeNote(note);
+
+  const updated = await noteRepository.setTrashed(note);
+  return serializeNote(updated);
+}
+
+// The existing DELETE /notes/:id contract is preserved but is now a soft
+// delete: it moves an owned active or archived note to Trash. Permanent removal
+// requires permanentRemove().
+async function remove(userId, id) {
+  return trash(userId, id);
+}
+
+async function permanentRemove(userId, id) {
+  const note = await getOne(userId, id);
+  if (!isTrashed(note)) throw AppError.conflict("Only notes in Trash can be permanently deleted");
+
   await noteRepository.remove(note);
-  return note;
+  return serializeNote(note);
+}
+
+async function archive(userId, id, archived) {
+  const note = await getOne(userId, id);
+  if (isTrashed(note)) throw AppError.conflict("Restore this note from Trash before archiving or unarchiving it");
+
+  if (archived === isArchived(note)) return serializeNote(note);
+
+  const updated = await noteRepository.setArchived(note, archived);
+  return serializeNote(updated);
+}
+
+async function restore(userId, id) {
+  const note = await getOne(userId, id);
+  if (!isTrashed(note)) throw AppError.conflict("Only notes in Trash can be restored");
+
+  const updated = await noteRepository.restore(note);
+  return serializeNote(updated);
+}
+
+async function emptyTrash(userId) {
+  const deletedCount = await noteRepository.emptyTrash(userId);
+  return { deletedCount };
+}
+
+// Bulk actions validate every id and required state inside one transaction, so
+// a mixed or stale selection cannot leave a partial update behind.
+async function bulkAction(userId, { ids, action }) {
+  if (!BULK_ACTIONS.includes(action)) {
+    throw AppError.badRequest(`action must be one of: ${BULK_ACTIONS.join(", ")}`);
+  }
+
+  const uniqueIds = [...new Set(ids)];
+
+  return noteRepository.withTransaction(async (transaction) => {
+    const notes = await noteRepository.findManyByUserForUpdate(uniqueIds, userId, transaction);
+
+    if (notes.length !== uniqueIds.length) {
+      throw AppError.notFound("One or more notes were not found");
+    }
+
+    const now = new Date();
+
+    if (action === "archive" || action === "unarchive") {
+      if (notes.some(isTrashed)) {
+        throw AppError.conflict("Restore notes from Trash before archiving or unarchiving them");
+      }
+
+      const archived = action === "archive";
+      const targets = notes.filter((note) => isArchived(note) !== archived);
+      if (targets.length > 0) {
+        await noteRepository.bulkSetArchived(
+          targets.map((note) => note.id),
+          userId,
+          archived ? now : null,
+          transaction,
+        );
+      }
+      return { action, affectedCount: targets.length, ids: uniqueIds };
+    }
+
+    if (action === "trash") {
+      const targets = notes.filter((note) => !isTrashed(note));
+      if (targets.length > 0) {
+        await noteRepository.bulkSetTrashed(
+          targets.map((note) => note.id),
+          userId,
+          now,
+          transaction,
+        );
+      }
+      return { action, affectedCount: targets.length, ids: uniqueIds };
+    }
+
+    if (action === "restore") {
+      if (notes.some((note) => !isTrashed(note))) {
+        throw AppError.conflict("Only notes in Trash can be restored");
+      }
+
+      await noteRepository.bulkRestore(uniqueIds, userId, transaction);
+      return { action, affectedCount: uniqueIds.length, ids: uniqueIds };
+    }
+
+    // action === "delete" (permanent)
+    if (notes.some((note) => !isTrashed(note))) {
+      throw AppError.conflict("Only notes in Trash can be permanently deleted");
+    }
+
+    await noteRepository.bulkRemove(uniqueIds, userId, transaction);
+    return { action, affectedCount: uniqueIds.length, ids: uniqueIds };
+  });
 }
 
 // Ownership is checked the same way as every other note action: another user's
-// note is a 404, never a 403.
+// note is a 404, never a 403. Archived and trashed notes are not part of the
+// active workspace, so pinning them is rejected.
 async function setPinned(userId, id, pinned) {
   const note = await getOne(userId, id);
+  if (isTrashed(note) || isArchived(note)) {
+    throw AppError.conflict("Only active notes can be pinned");
+  }
   return noteRepository.setPinned(note, pinned);
 }
 
@@ -96,6 +231,9 @@ async function listFavorites(userId, { search, category } = {}) {
 
 async function setFavorite(userId, id, favorite) {
   const note = await getOne(userId, id);
+  if (isTrashed(note) || isArchived(note)) {
+    throw AppError.conflict("Only active notes can be favorited");
+  }
 
   if (favorite) await favoriteRepository.add(userId, id);
   else await favoriteRepository.remove(userId, id);
@@ -120,10 +258,12 @@ async function listRecent(userId, { search, category } = {}) {
 }
 
 // Tracking verifies ownership first, so opening a missing or someone else's note
-// can never record activity. Reopening updates the single existing row.
+// can never record activity. Only active notes belong in Recent; reopening
+// updates the single existing row.
 async function recordView(userId, id) {
   const note = await noteRepository.findOneByUser(id, userId);
-  if (!note) throw AppError.notFound("Note not found");
+  if (!note || isTrashed(note)) throw AppError.notFound("Note not found");
+  if (isArchived(note)) throw AppError.conflict("Archived notes are not tracked in Recent");
 
   const view = await recentNoteRepository.recordView(userId, id);
   return { noteId: id, lastViewedAt: view.viewedAt };
@@ -131,15 +271,24 @@ async function recordView(userId, id) {
 
 module.exports = {
   list,
+  listArchived,
+  listTrash,
   getOne,
   getStats,
   create,
   update,
   remove,
+  trash,
+  permanentRemove,
+  archive,
+  restore,
+  emptyTrash,
+  bulkAction,
   setPinned,
   listFavorites,
   setFavorite,
   listRecent,
   recordView,
   sanitizeContent,
+  BULK_ACTIONS,
 };

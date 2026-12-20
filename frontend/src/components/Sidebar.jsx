@@ -32,8 +32,8 @@ const MAIN_ITEMS = [
 ];
 
 const ORGANIZATION_ITEMS = [
-  { label: "Archive", icon: Archive, soon: true },
-  { label: "Trash", icon: Trash2, soon: true },
+  { to: "/archive", label: "Archive", icon: Archive, end: true },
+  { to: "/trash", label: "Trash", icon: Trash2, end: true },
 ];
 
 const PRODUCTIVITY_ITEMS = [
@@ -150,7 +150,15 @@ function SidebarBody({ user, collapsed, onNavigate, onLogout }) {
         <nav className="sidebar__section" aria-label="Organization">
           <p className="sidebar__heading">Organization</p>
           {ORGANIZATION_ITEMS.map((item) => (
-            <SidebarSoon key={item.label} icon={item.icon} label={item.label} collapsed={collapsed} />
+            <SidebarLink
+              key={item.label}
+              to={item.to}
+              end={item.end}
+              icon={item.icon}
+              label={item.label}
+              collapsed={collapsed}
+              onNavigate={onNavigate}
+            />
           ))}
         </nav>
 

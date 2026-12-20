@@ -7,12 +7,14 @@ import AllNotes from "./AllNotes";
 
 vi.mock("../api/notes.api", () => ({
   getNotes: vi.fn(),
-  deleteNote: vi.fn(),
+  trashNote: vi.fn(),
+  setNoteArchived: vi.fn(),
+  bulkNotes: vi.fn(),
   setNotePinned: vi.fn(),
   setNoteFavorite: vi.fn(),
 }));
 
-import { deleteNote, getNotes, setNoteFavorite, setNotePinned } from "../api/notes.api";
+import { bulkNotes, getNotes, setNoteArchived, setNoteFavorite, setNotePinned, trashNote } from "../api/notes.api";
 
 const longBody = `${"lorem ipsum ".repeat(20)}needleword`;
 
@@ -105,7 +107,9 @@ beforeEach(() => {
   document.body.style.overflow = "";
   vi.clearAllMocks();
   getNotes.mockResolvedValue(NOTES);
-  deleteNote.mockResolvedValue(1);
+  trashNote.mockResolvedValue(1);
+  setNoteArchived.mockResolvedValue({ id: 1, archivedAt: "2026-12-20T10:00:00.000Z" });
+  bulkNotes.mockResolvedValue({ action: "trash", affectedCount: 2, ids: [1, 4] });
   setNotePinned.mockImplementation(async (id, pinned) => {
     const note = NOTES.find((item) => item.id === id);
     return { ...note, pinned };
@@ -591,7 +595,8 @@ describe("All Notes bulk selection", () => {
     expect(within(selectionBar).getByText("0 selected")).toBeInTheDocument();
     expect(within(selectionBar).getByRole("button", { name: "Pin" })).toBeDisabled();
     expect(within(selectionBar).getByRole("button", { name: "Unpin" })).toBeDisabled();
-    expect(within(selectionBar).getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(within(selectionBar).getByRole("button", { name: "Move to Trash" })).toBeDisabled();
+    expect(within(selectionBar).getByRole("button", { name: "Archive" })).toBeDisabled();
 
     await user.click(screen.getByRole("checkbox", { name: "Select Beta ideas" }));
     await user.click(screen.getByRole("checkbox", { name: "Select Gamma study" }));
@@ -613,7 +618,7 @@ describe("All Notes bulk selection", () => {
     expect(screen.getByRole("button", { name: "Select" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("only exposes bulk actions backed by existing note endpoints", async () => {
+  test("only exposes bulk actions backed by the existing note endpoints", async () => {
     const { user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Select" }));
     const selectionBar = screen.getByRole("region", { name: "Bulk selection" });
@@ -622,10 +627,8 @@ describe("All Notes bulk selection", () => {
       within(selectionBar)
         .getAllByRole("button")
         .map((button) => button.textContent.trim()),
-    ).toEqual(["Select all", "Pin", "Unpin", "Delete", "Exit selection"]);
+    ).toEqual(["Select all", "Pin", "Unpin", "Archive", "Move to Trash", "Exit selection"]);
     expect(within(selectionBar).queryByRole("button", { name: /favorite/i })).not.toBeInTheDocument();
-    expect(within(selectionBar).queryByRole("button", { name: /archive/i })).not.toBeInTheDocument();
-    expect(within(selectionBar).queryByRole("button", { name: /trash/i })).not.toBeInTheDocument();
   });
 
   test("pins and unpins selected notes through the existing endpoint", async () => {
@@ -655,36 +658,64 @@ describe("All Notes bulk selection", () => {
     expect(screen.getByText("2 notes unpinned")).toBeInTheDocument();
   });
 
-  test("deletes selected notes after confirmation and exits selection mode", async () => {
+  test("moves selected notes to Trash after confirmation and exits selection mode", async () => {
     const { user } = await renderLoaded();
     await user.click(screen.getByRole("button", { name: "Select" }));
     await user.click(screen.getByRole("checkbox", { name: "Select Beta ideas" }));
     await user.click(screen.getByRole("checkbox", { name: "Select Gamma study" }));
 
     const selectionBar = screen.getByRole("region", { name: "Bulk selection" });
-    await user.click(within(selectionBar).getByRole("button", { name: "Delete" }));
+    await user.click(within(selectionBar).getByRole("button", { name: "Move to Trash" }));
 
     let dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Delete 2 notes?")).toBeInTheDocument();
-    expect(within(dialog).getByText("The selected notes will be permanently removed.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Move 2 notes to Trash?")).toBeInTheDocument();
+    expect(within(dialog).getByText("The selected notes will be moved to Trash. You can restore them later.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(deleteNote).not.toHaveBeenCalled();
+    expect(bulkNotes).not.toHaveBeenCalled();
     expect(within(selectionBar).getByText("2 selected")).toBeInTheDocument();
 
-    await user.click(within(selectionBar).getByRole("button", { name: "Delete" }));
+    await user.click(within(selectionBar).getByRole("button", { name: "Move to Trash" }));
     dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Delete selected notes" }));
+    await user.click(within(dialog).getByRole("button", { name: "Move selected to Trash" }));
 
-    await waitFor(() => {
-      expect(deleteNote).toHaveBeenCalledWith(1);
-      expect(deleteNote).toHaveBeenCalledWith(4);
-    });
+    await waitFor(() => expect(bulkNotes).toHaveBeenCalledWith("trash", [1, 4]));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Beta ideas" })).not.toBeInTheDocument());
     expect(cardTitles()).toEqual(["Zeta personal", "Alpha work plan"]);
-    expect(screen.getByText("2 notes deleted")).toBeInTheDocument();
+    expect(screen.getByText("2 notes moved to Trash")).toBeInTheDocument();
     expect(screen.getByText("2 notes")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Select" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("archives selected notes in one request with success feedback", async () => {
+    bulkNotes.mockResolvedValueOnce({ action: "archive", affectedCount: 2, ids: [1, 4] });
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Beta ideas" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Gamma study" }));
+
+    const selectionBar = screen.getByRole("region", { name: "Bulk selection" });
+    await user.click(within(selectionBar).getByRole("button", { name: "Archive" }));
+
+    await waitFor(() => expect(bulkNotes).toHaveBeenCalledWith("archive", [1, 4]));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Beta ideas" })).not.toBeInTheDocument());
+    expect(cardTitles()).toEqual(["Zeta personal", "Alpha work plan"]);
+    expect(screen.getByText("2 notes archived")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  test("keeps the selection and shows an error when a bulk action fails", async () => {
+    bulkNotes.mockRejectedValueOnce(new Error("bulk failed"));
+    const { user } = await renderLoaded();
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Beta ideas" }));
+    const selectionBar = screen.getByRole("region", { name: "Bulk selection" });
+
+    await user.click(within(selectionBar).getByRole("button", { name: "Archive" }));
+
+    expect(await screen.findByText("Something went wrong. Please try again.")).toBeInTheDocument();
+    expect(within(selectionBar).getByText("1 selected")).toBeInTheDocument();
+    expect(cardFor("Beta ideas")).toBeInTheDocument();
   });
 });
 
@@ -812,58 +843,72 @@ describe("All Notes card actions", () => {
     expect(within(card).getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/notes/2");
   });
 
-  test("deletes a note after confirmation and updates the list and count", async () => {
+  test("moves a note to Trash after confirmation and updates the list and count", async () => {
     const { user } = await renderLoaded();
 
     const card = cardFor("Beta ideas");
-    await user.click(within(card).getByRole("button", { name: "Delete" }));
+    await user.click(within(card).getByRole("button", { name: "Trash" }));
 
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Delete this note?")).toBeInTheDocument();
-    expect(within(dialog).getByText('"Beta ideas" will be permanently removed.')).toBeInTheDocument();
+    expect(within(dialog).getByText("Move this note to Trash?")).toBeInTheDocument();
+    expect(within(dialog).getByText('"Beta ideas" will be moved to Trash. You can restore it later.')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(deleteNote).not.toHaveBeenCalled();
+    expect(trashNote).not.toHaveBeenCalled();
     expect(cardFor("Beta ideas")).toBeInTheDocument();
 
-    await user.click(within(card).getByRole("button", { name: "Delete" }));
+    await user.click(within(card).getByRole("button", { name: "Trash" }));
     const confirmDialog = await screen.findByRole("dialog");
-    await user.click(within(confirmDialog).getByRole("button", { name: "Delete note" }));
+    await user.click(within(confirmDialog).getByRole("button", { name: "Move to Trash" }));
 
-    expect(deleteNote).toHaveBeenCalledWith(1);
+    expect(trashNote).toHaveBeenCalledWith(1);
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Beta ideas" })).not.toBeInTheDocument());
-    expect(screen.getByText("Note deleted")).toBeInTheDocument();
+    expect(screen.getByText("Moved to Trash")).toBeInTheDocument();
     expect(screen.getByText("3 notes")).toBeInTheDocument();
   });
 
-  test("opens the delete confirmation from the three-dot menu", async () => {
+  test("opens the move-to-trash confirmation from the three-dot menu", async () => {
     const { user } = await renderLoaded();
 
     const card = cardFor("Beta ideas");
     await user.click(within(card).getByRole("button", { name: "More actions for Beta ideas" }));
     const menu = screen.getByRole("menu", { name: "Actions for Beta ideas" });
-    await user.click(within(menu).getByRole("menuitem", { name: "Delete note" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Move to Trash" }));
 
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Delete this note?")).toBeInTheDocument();
-    expect(deleteNote).not.toHaveBeenCalled();
+    expect(within(dialog).getByText("Move this note to Trash?")).toBeInTheDocument();
+    expect(trashNote).not.toHaveBeenCalled();
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(cardFor("Beta ideas")).toBeInTheDocument();
   });
 
-  test("keeps the note and shows an error when deleting fails", async () => {
+  test("archives a note from the card menu and removes it from All Notes", async () => {
     const { user } = await renderLoaded();
-    deleteNote.mockRejectedValueOnce(new Error("delete failed"));
 
     const card = cardFor("Beta ideas");
-    await user.click(within(card).getByRole("button", { name: "Delete" }));
+    await user.click(within(card).getByRole("button", { name: "More actions for Beta ideas" }));
+    const menu = screen.getByRole("menu", { name: "Actions for Beta ideas" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Archive note" }));
+
+    await waitFor(() => expect(setNoteArchived).toHaveBeenCalledWith(1, true));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Beta ideas" })).not.toBeInTheDocument());
+    expect(screen.getByText("Note archived")).toBeInTheDocument();
+    expect(screen.getByText("3 notes")).toBeInTheDocument();
+  });
+
+  test("keeps the note and shows an error when moving to Trash fails", async () => {
+    const { user } = await renderLoaded();
+    trashNote.mockRejectedValueOnce(new Error("trash failed"));
+
+    const card = cardFor("Beta ideas");
+    await user.click(within(card).getByRole("button", { name: "Trash" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Delete note" }));
+    await user.click(within(dialog).getByRole("button", { name: "Move to Trash" }));
 
     expect(await screen.findByText("Something went wrong. Please try again.")).toBeInTheDocument();
     expect(cardFor("Beta ideas")).toBeInTheDocument();
-    expect(screen.queryByText("Note deleted")).not.toBeInTheDocument();
+    expect(screen.queryByText("Moved to Trash")).not.toBeInTheDocument();
   });
 
   test("toggles favorite optimistically and rolls back when the request fails", async () => {

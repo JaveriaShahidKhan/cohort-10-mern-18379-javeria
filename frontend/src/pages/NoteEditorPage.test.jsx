@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import NoteEditorPage from "./NoteEditorPage";
 
 vi.mock("../components/NoteEditor", () => ({
-  default: ({ value, onChange }) => (
-    <textarea aria-label="editor-mock" value={value} onChange={(event) => onChange(event.target.value)} />
+  default: ({ value, onChange, disabled }) => (
+    <textarea
+      aria-label="editor-mock"
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+    />
   ),
 }));
 
@@ -15,15 +20,59 @@ vi.mock("../api/notes.api", () => ({
   createNote: vi.fn(),
   updateNote: vi.fn(),
   recordNoteViewOnce: vi.fn(),
+  setNoteArchived: vi.fn(),
+  trashNote: vi.fn(),
+  restoreNote: vi.fn(),
+  deleteNotePermanently: vi.fn(),
 }));
 
-import { createNote, getNote, recordNoteViewOnce, updateNote } from "../api/notes.api";
+import {
+  createNote,
+  deleteNotePermanently,
+  getNote,
+  recordNoteViewOnce,
+  restoreNote,
+  setNoteArchived,
+  trashNote,
+  updateNote,
+} from "../api/notes.api";
+
+function LocationProbe() {
+  const location = useLocation();
+  return <span data-testid="flash">{location.state?.flash ?? ""}</span>;
+}
 
 function renderAt(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/" element={<p>dashboard</p>} />
+        <Route
+          path="/"
+          element={
+            <>
+              <p>dashboard</p>
+              <LocationProbe />
+            </>
+          }
+        />
+        <Route
+          path="/archive"
+          element={
+            <>
+              <p>archive page</p>
+              <LocationProbe />
+            </>
+          }
+        />
+        <Route
+          path="/trash"
+          element={
+            <>
+              <p>trash page</p>
+              <LocationProbe />
+            </>
+          }
+        />
         <Route path="/notes/new" element={<NoteEditorPage />} />
         <Route path="/notes/:id" element={<NoteEditorPage />} />
       </Routes>
@@ -35,6 +84,10 @@ describe("NoteEditorPage category dropdown", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     recordNoteViewOnce.mockResolvedValue({ noteId: 1 });
+    setNoteArchived.mockResolvedValue({ id: 5, archivedAt: "2026-12-20T10:00:00.000Z" });
+    trashNote.mockResolvedValue({ id: 5, trashedAt: "2026-12-20T10:00:00.000Z" });
+    restoreNote.mockResolvedValue({ id: 5, trashedAt: null });
+    deleteNotePermanently.mockResolvedValue(5);
   });
 
   test("new note defaults to Personal and saves the chosen category", async () => {
@@ -178,5 +231,154 @@ describe("NoteEditorPage category dropdown", () => {
 
     expect(await screen.findByLabelText("Title")).toHaveValue("Back again");
     expect(screen.getByLabelText("Category")).toHaveValue("Work");
+  });
+});
+
+describe("NoteEditorPage archive and trash lifecycle", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    recordNoteViewOnce.mockResolvedValue({ noteId: 5 });
+    setNoteArchived.mockResolvedValue({ id: 5, archivedAt: "2026-12-20T10:00:00.000Z" });
+    trashNote.mockResolvedValue({ id: 5, trashedAt: "2026-12-20T10:00:00.000Z" });
+    restoreNote.mockResolvedValue({ id: 5, trashedAt: null });
+    deleteNotePermanently.mockResolvedValue(5);
+  });
+
+  test("archives an active note from the editor and shows Archive with feedback", async () => {
+    getNote.mockResolvedValue({ id: 5, title: "Active note", content: "", category: "Work" });
+    const user = userEvent.setup();
+    renderAt("/notes/5");
+
+    await screen.findByLabelText("Title");
+    await user.click(screen.getByRole("button", { name: "Archive" }));
+
+    await waitFor(() => expect(setNoteArchived).toHaveBeenCalledWith("5", true));
+    expect(await screen.findByText("archive page")).toBeInTheDocument();
+    expect(screen.getByTestId("flash")).toHaveTextContent("Note archived");
+  });
+
+  test("moves an active note to Trash only after confirmation", async () => {
+    getNote.mockResolvedValue({ id: 5, title: "Active note", content: "", category: "Work" });
+    const user = userEvent.setup();
+    renderAt("/notes/5");
+
+    await screen.findByLabelText("Title");
+    await user.click(screen.getByRole("button", { name: "Move to Trash" }));
+    let dialog = await screen.findByRole("dialog", { name: "Move this note to Trash?" });
+    expect(within(dialog).getByText('"Active note" will be moved to Trash. You can restore it later.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(trashNote).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Move to Trash" }));
+    dialog = await screen.findByRole("dialog", { name: "Move this note to Trash?" });
+    await user.click(within(dialog).getByRole("button", { name: "Move to Trash" }));
+
+    await waitFor(() => expect(trashNote).toHaveBeenCalledWith("5"));
+    expect(await screen.findByText("trash page")).toBeInTheDocument();
+    expect(screen.getByTestId("flash")).toHaveTextContent("Moved to Trash");
+  });
+
+  test("an archived note is read-only, not tracked in Recent and can be unarchived", async () => {
+    getNote.mockResolvedValue({
+      id: 5,
+      title: "Old archive",
+      content: "<p>kept</p>",
+      category: "Study",
+      archivedAt: "2026-12-19T10:00:00.000Z",
+      trashedAt: null,
+    });
+    const user = userEvent.setup();
+    renderAt("/notes/5");
+
+    expect(await screen.findByRole("heading", { name: "Archived note" })).toBeInTheDocument();
+    expect(screen.getByText("This note is in Archive. Unarchive it to edit again.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Title")).toHaveValue("Old archive");
+    expect(screen.getByLabelText("Title")).toBeDisabled();
+    expect(screen.getByLabelText("Category")).toBeDisabled();
+    expect(screen.getByLabelText("editor-mock")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save note" })).not.toBeInTheDocument();
+    expect(recordNoteViewOnce).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Unarchive" }));
+
+    await waitFor(() => expect(setNoteArchived).toHaveBeenCalledWith("5", false));
+    expect(await screen.findByText("dashboard")).toBeInTheDocument();
+    expect(screen.getByTestId("flash")).toHaveTextContent("Note unarchived");
+  });
+
+  test("an archived note can be moved to Trash from its editor", async () => {
+    getNote.mockResolvedValue({
+      id: 5,
+      title: "Old archive",
+      content: "",
+      category: "Work",
+      archivedAt: "2026-12-19T10:00:00.000Z",
+    });
+    const user = userEvent.setup();
+    renderAt("/notes/5");
+
+    await screen.findByRole("heading", { name: "Archived note" });
+    await user.click(screen.getByRole("button", { name: "Move to Trash" }));
+    const dialog = await screen.findByRole("dialog", { name: "Move this note to Trash?" });
+    await user.click(within(dialog).getByRole("button", { name: "Move to Trash" }));
+
+    await waitFor(() => expect(trashNote).toHaveBeenCalledWith("5"));
+    expect(await screen.findByText("trash page")).toBeInTheDocument();
+    expect(screen.getByTestId("flash")).toHaveTextContent("Moved to Trash");
+  });
+
+  test("a trashed note is read-only, not tracked in Recent and can be restored", async () => {
+    getNote.mockResolvedValue({
+      id: 5,
+      title: "In the bin",
+      content: "<p>kept</p>",
+      category: "Personal",
+      archivedAt: null,
+      trashedAt: "2026-12-20T09:00:00.000Z",
+    });
+    const user = userEvent.setup();
+    renderAt("/notes/5");
+
+    expect(await screen.findByRole("heading", { name: "Note in Trash" })).toBeInTheDocument();
+    expect(screen.getByText("This note is in Trash. Restore it to edit again, or delete it permanently.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Title")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Permanently" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save note" })).not.toBeInTheDocument();
+    expect(recordNoteViewOnce).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+
+    await waitFor(() => expect(restoreNote).toHaveBeenCalledWith("5"));
+    expect(await screen.findByText("dashboard")).toBeInTheDocument();
+    expect(screen.getByTestId("flash")).toHaveTextContent("Note restored");
+  });
+
+  test("permanently deletes a trashed note only after confirmation", async () => {
+    getNote.mockResolvedValue({
+      id: 5,
+      title: "In the bin",
+      content: "",
+      category: "Personal",
+      archivedAt: null,
+      trashedAt: "2026-12-20T09:00:00.000Z",
+    });
+    const user = userEvent.setup();
+    renderAt("/notes/5");
+
+    await screen.findByRole("heading", { name: "Note in Trash" });
+    await user.click(screen.getByRole("button", { name: "Delete Permanently" }));
+    let dialog = await screen.findByRole("dialog", { name: "Delete permanently?" });
+    expect(within(dialog).getByText('"In the bin" will be permanently deleted. This cannot be undone.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(deleteNotePermanently).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Delete Permanently" }));
+    dialog = await screen.findByRole("dialog", { name: "Delete permanently?" });
+    await user.click(within(dialog).getByRole("button", { name: "Delete Permanently" }));
+
+    await waitFor(() => expect(deleteNotePermanently).toHaveBeenCalledWith("5"));
+    expect(await screen.findByText("trash page")).toBeInTheDocument();
+    expect(screen.getByTestId("flash")).toHaveTextContent("Note permanently deleted");
   });
 });

@@ -96,7 +96,11 @@ describe("note.repository", () => {
 
     await noteRepository.findAllByUser(5, undefined, undefined);
 
-    expect(findAll.firstCall.args[0].where).to.deep.equal({ userId: 5 });
+    expect(findAll.firstCall.args[0].where).to.deep.equal({
+      userId: 5,
+      archivedAt: null,
+      trashedAt: null,
+    });
   });
 
   it("update and remove work on the instance they are given", async () => {
@@ -129,11 +133,22 @@ describe("note.repository", () => {
 
     expect(result).to.deep.equal({ total: 6, pinned: 2, thisWeek: 3 });
     expect(count.callCount).to.equal(3);
-    expect(count.getCall(0).args[0].where).to.deep.equal({ userId: 7 });
-    expect(count.getCall(1).args[0].where).to.deep.equal({ userId: 7, pinned: true });
+    expect(count.getCall(0).args[0].where).to.deep.equal({
+      userId: 7,
+      archivedAt: null,
+      trashedAt: null,
+    });
+    expect(count.getCall(1).args[0].where).to.deep.equal({
+      userId: 7,
+      pinned: true,
+      archivedAt: null,
+      trashedAt: null,
+    });
 
     const weekWhere = count.getCall(2).args[0].where;
     expect(weekWhere.userId).to.equal(7);
+    expect(weekWhere.archivedAt).to.equal(null);
+    expect(weekWhere.trashedAt).to.equal(null);
     const operator = Object.getOwnPropertySymbols(weekWhere.createdAt)[0];
     const since = weekWhere.createdAt[operator];
     const weekMs = 7 * 24 * 60 * 60 * 1000;

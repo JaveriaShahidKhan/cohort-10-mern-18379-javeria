@@ -6,12 +6,13 @@ import Favorites from "./Favorites";
 
 vi.mock("../api/notes.api", () => ({
   getFavoriteNotes: vi.fn(),
+  trashNote: vi.fn(),
+  setNoteArchived: vi.fn(),
   setNoteFavorite: vi.fn(),
   setNotePinned: vi.fn(),
-  deleteNote: vi.fn(),
 }));
 
-import { deleteNote, getFavoriteNotes, setNoteFavorite, setNotePinned } from "../api/notes.api";
+import { getFavoriteNotes, setNoteArchived, setNoteFavorite, setNotePinned, trashNote } from "../api/notes.api";
 
 const FAVORITES = [
   {
@@ -74,7 +75,8 @@ beforeEach(() => {
   getFavoriteNotes.mockResolvedValue(FAVORITES);
   setNoteFavorite.mockResolvedValue({ ...FAVORITES[0], isFavorite: false });
   setNotePinned.mockImplementation(async (id, pinned) => ({ ...FAVORITES.find((n) => n.id === id), pinned }));
-  deleteNote.mockResolvedValue(1);
+  trashNote.mockResolvedValue(1);
+  setNoteArchived.mockResolvedValue({ id: 2, archivedAt: "2026-12-20T10:00:00.000Z" });
 });
 
 describe("Favorites page", () => {
@@ -205,12 +207,25 @@ describe("Favorites page", () => {
     await waitFor(() => expect(setNotePinned).toHaveBeenCalledWith(1, true));
 
     const card = screen.getByRole("heading", { name: "Garden ideas" }).closest(".note-card");
-    await user.click(within(card).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete this note?" });
-    await user.click(within(dialog).getByRole("button", { name: "Delete note" }));
+    await user.click(within(card).getByRole("button", { name: "Trash" }));
+    const dialog = await screen.findByRole("dialog", { name: "Move this note to Trash?" });
+    await user.click(within(dialog).getByRole("button", { name: "Move to Trash" }));
 
-    await waitFor(() => expect(deleteNote).toHaveBeenCalledWith(2));
+    await waitFor(() => expect(trashNote).toHaveBeenCalledWith(2));
     expect(screen.queryByText("Garden ideas")).not.toBeInTheDocument();
-    expect(await screen.findByText("Note deleted")).toBeInTheDocument();
+    expect(await screen.findByText("Moved to Trash")).toBeInTheDocument();
+  });
+
+  test("archives a favorite from its card menu and removes it from the list", async () => {
+    const { user } = await renderLoaded();
+    const card = screen.getByRole("heading", { name: "Garden ideas" }).closest(".note-card");
+
+    await user.click(within(card).getByRole("button", { name: "More actions for Garden ideas" }));
+    const menu = screen.getByRole("menu", { name: "Actions for Garden ideas" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Archive note" }));
+
+    await waitFor(() => expect(setNoteArchived).toHaveBeenCalledWith(2, true));
+    expect(screen.queryByText("Garden ideas")).not.toBeInTheDocument();
+    expect(await screen.findByText("Note archived")).toBeInTheDocument();
   });
 });

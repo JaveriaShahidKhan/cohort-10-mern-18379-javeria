@@ -2924,3 +2924,140 @@ small {
     transform: none;
   }
 }
+
+/* ---------- archive and trash ---------- */
+
+.note-card__quick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.note-card__quick:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.note-card__quick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.note-card__quick:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.note-card__restore:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+
+.note-card--trash .note-card__footer {
+  align-items: flex-start;
+}
+
+.note-card--trash .note-card__delete {
+  color: var(--danger);
+}
+
+.note-card--trash .note-card__delete:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.note-card--trash .note-card__actions {
+  row-gap: 0.35rem;
+}
+
+.btn--danger-ghost {
+  color: var(--danger);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--border));
+}
+
+.btn--danger-ghost:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+.selection-bar__action--danger {
+  color: var(--danger);
+}
+
+.selection-bar__action--danger:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+.note-state-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.8rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+
+.note-state-banner > svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.note-state-banner p {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.note-state-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.note-state-banner--danger {
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--border));
+}
+
+.note-state-banner--danger > svg {
+  color: var(--danger);
+}
+
+@media (max-width: 640px) {
+  .note-state-banner__actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .note-state-banner__actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .note-card--trash .note-card__footer {
+    gap: 0.45rem;
+  }
+
+  .note-card__action {
+    padding: 0.3rem 0.45rem;
+  }
+}

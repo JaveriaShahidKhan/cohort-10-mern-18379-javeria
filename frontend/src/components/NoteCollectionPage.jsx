@@ -7,7 +7,7 @@ import FiltersPanel from "./FiltersPanel";
 import Loader from "./Loader";
 import NoteCard from "./NoteCard";
 import { apiErrorMessage } from "../api/axiosInstance";
-import { deleteNote, setNoteFavorite, setNotePinned } from "../api/notes.api";
+import { setNoteArchived, setNoteFavorite, setNotePinned, trashNote } from "../api/notes.api";
 import {
   DEFAULT_FILTERS,
   countActiveFilters,
@@ -56,6 +56,7 @@ export default function NoteCollectionPage({
 
   const [favoritePendingIds, setFavoritePendingIds] = useState(() => new Set());
   const [pinningId, setPinningId] = useState(null);
+  const [archivingId, setArchivingId] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [flash, setFlash] = useState("");
@@ -240,15 +241,35 @@ export default function NoteCollectionPage({
     }
   }
 
+  async function archiveNote(note) {
+    if (archivingId === note.id) return;
+    setArchivingId(note.id);
+    setActionError("");
+    try {
+      await setNoteArchived(note.id, true);
+      setNotes((current) => current.filter((item) => item.id !== note.id));
+      setFlash("Note archived");
+    } catch (requestError) {
+      if (requestError?.response?.status === 404) {
+        setNotes((current) => current.filter((item) => item.id !== note.id));
+        setFlash("That note no longer exists");
+      } else {
+        setActionError(apiErrorMessage(requestError));
+      }
+    } finally {
+      setArchivingId(null);
+    }
+  }
+
   async function confirmDelete() {
     if (!pendingDelete) return;
 
     setDeleting(true);
     setActionError("");
     try {
-      await deleteNote(pendingDelete.id);
+      await trashNote(pendingDelete.id);
       setNotes((current) => current.filter((note) => note.id !== pendingDelete.id));
-      setFlash("Note deleted");
+      setFlash("Moved to Trash");
       setPendingDelete(null);
     } catch (requestError) {
       if (requestError?.response?.status === 404) {
@@ -438,6 +459,8 @@ export default function NoteCollectionPage({
               pinning={pinningId === note.id}
               onToggleFavorite={toggleFavorite}
               favoriting={favoritePendingIds.has(note.id)}
+              onArchive={archiveNote}
+              archiving={archivingId === note.id}
             />
           ))}
         </div>
@@ -456,9 +479,9 @@ export default function NoteCollectionPage({
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}
-        title="Delete this note?"
-        message={pendingDelete ? `"${pendingDelete.title}" will be permanently removed.` : ""}
-        confirmLabel="Delete note"
+        title="Move this note to Trash?"
+        message={pendingDelete ? `"${pendingDelete.title}" will be moved to Trash. You can restore it later.` : ""}
+        confirmLabel="Move to Trash"
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}

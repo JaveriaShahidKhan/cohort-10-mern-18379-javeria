@@ -28,6 +28,8 @@ describe("recentNote.repository", () => {
     expect(noteInclude.model).to.equal(Note);
     expect(noteInclude.required).to.equal(true);
     expect(noteInclude.where.userId).to.equal(7);
+    expect(noteInclude.where.archivedAt).to.equal(null);
+    expect(noteInclude.where.trashedAt).to.equal(null);
     expect(noteInclude.where.category).to.equal("Work");
     expect(noteInclude.where[Op.or]).to.deep.equal([
       { title: { [Op.like]: "%milk%" } },

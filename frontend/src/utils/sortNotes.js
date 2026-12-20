@@ -51,6 +51,26 @@ export function sortNotesBy(notes, sortBy = "updated") {
           timestamp(second.updatedAt) - timestamp(first.updatedAt) ||
           Number(second.id) - Number(first.id),
       );
+    case "archived":
+      return list.sort(
+        (first, second) =>
+          timestamp(second.archivedAt) - timestamp(first.archivedAt) || Number(second.id) - Number(first.id),
+      );
+    case "archived-oldest":
+      return list.sort(
+        (first, second) =>
+          timestamp(first.archivedAt) - timestamp(second.archivedAt) || Number(first.id) - Number(second.id),
+      );
+    case "trashed":
+      return list.sort(
+        (first, second) =>
+          timestamp(second.trashedAt) - timestamp(first.trashedAt) || Number(second.id) - Number(first.id),
+      );
+    case "trashed-oldest":
+      return list.sort(
+        (first, second) =>
+          timestamp(first.trashedAt) - timestamp(second.trashedAt) || Number(first.id) - Number(second.id),
+      );
     case "updated":
     default:
       return list.sort(

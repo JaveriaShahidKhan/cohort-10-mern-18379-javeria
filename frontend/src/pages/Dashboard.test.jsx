@@ -8,7 +8,8 @@ import Dashboard from "./Dashboard";
 vi.mock("../api/notes.api", () => ({
   getNotes: vi.fn(),
   getNotesStats: vi.fn(),
-  deleteNote: vi.fn(),
+  trashNote: vi.fn(),
+  setNoteArchived: vi.fn(),
   setNotePinned: vi.fn(),
   setNoteFavorite: vi.fn(),
 }));
@@ -17,7 +18,7 @@ vi.mock("../context/AuthContext", () => ({
   useAuth: () => ({ user: { id: 1, name: "Javeria Shahid Khan", email: "javeria@example.com" } }),
 }));
 
-import { getNotes, getNotesStats, setNoteFavorite } from "../api/notes.api";
+import { getNotes, getNotesStats, setNoteArchived, setNoteFavorite, trashNote } from "../api/notes.api";
 
 const NOTES = [
   {
@@ -53,6 +54,8 @@ describe("Dashboard", () => {
     vi.clearAllMocks();
     getNotes.mockResolvedValue(NOTES);
     getNotesStats.mockResolvedValue({ total: 4, pinned: 1, thisWeek: 2 });
+    trashNote.mockResolvedValue({ id: 1 });
+    setNoteArchived.mockResolvedValue({ id: 1, archivedAt: "2026-12-20T10:00:00.000Z" });
   });
 
   test("greets the user by first name and drops the email line", async () => {
@@ -265,5 +268,40 @@ describe("Dashboard", () => {
       "aria-pressed",
       "false",
     );
+  });
+
+  test("archives a dashboard note and refreshes statistics", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+
+    const card = (await screen.findByText("Beta note")).closest(".note-card");
+    await user.click(within(card).getByRole("button", { name: "More actions for Beta note" }));
+    const menu = screen.getByRole("menu", { name: "Actions for Beta note" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Archive note" }));
+
+    await waitFor(() => expect(setNoteArchived).toHaveBeenCalledWith(2, true));
+    expect(await screen.findByText("Note archived")).toBeInTheDocument();
+    expect(screen.queryByText("Beta note")).not.toBeInTheDocument();
+    expect(getNotesStats).toHaveBeenCalledTimes(2);
+  });
+
+  test("moves a dashboard note to Trash only after confirmation", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+
+    const card = (await screen.findByText("Beta note")).closest(".note-card");
+    await user.click(within(card).getByRole("button", { name: "Trash" }));
+    let dialog = await screen.findByRole("dialog", { name: "Move this note to Trash?" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(trashNote).not.toHaveBeenCalled();
+
+    await user.click(within(card).getByRole("button", { name: "Trash" }));
+    dialog = await screen.findByRole("dialog", { name: "Move this note to Trash?" });
+    await user.click(within(dialog).getByRole("button", { name: "Move to Trash" }));
+
+    await waitFor(() => expect(trashNote).toHaveBeenCalledWith(2));
+    expect(await screen.findByText("Moved to Trash")).toBeInTheDocument();
+    expect(screen.queryByText("Beta note")).not.toBeInTheDocument();
+    expect(getNotesStats).toHaveBeenCalledTimes(2);
   });
 });

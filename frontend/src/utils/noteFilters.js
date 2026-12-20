@@ -1,9 +1,9 @@
 import { CATEGORIES } from "../constants/categories";
 import stripHtml from "./stripHtml";
 
-// Filters supported by the existing note model: pinned state, category,
-// created date and edited (updated) date. Tags/archive/trash are not part of
-// the data model, so no filter is invented for them.
+// Filters supported by the note model: pinned state, category, created date and
+// edited (updated) date. Tags are not part of the data model; archive and
+// trash are separate collections rather than filters inside All Notes.
 export const DEFAULT_FILTERS = Object.freeze({
   status: "",
   category: "",

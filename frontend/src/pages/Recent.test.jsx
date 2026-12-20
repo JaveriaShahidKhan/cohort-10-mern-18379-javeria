@@ -6,12 +6,13 @@ import Recent from "./Recent";
 
 vi.mock("../api/notes.api", () => ({
   getRecentNotes: vi.fn(),
+  trashNote: vi.fn(),
+  setNoteArchived: vi.fn(),
   setNoteFavorite: vi.fn(),
   setNotePinned: vi.fn(),
-  deleteNote: vi.fn(),
 }));
 
-import { deleteNote, getRecentNotes, setNoteFavorite, setNotePinned } from "../api/notes.api";
+import { getRecentNotes, setNoteArchived, setNoteFavorite, setNotePinned, trashNote } from "../api/notes.api";
 
 const RECENT = [
   {
@@ -77,7 +78,8 @@ beforeEach(() => {
   getRecentNotes.mockResolvedValue(RECENT);
   setNoteFavorite.mockResolvedValue({ ...RECENT[0], isFavorite: true });
   setNotePinned.mockImplementation(async (id, pinned) => ({ ...RECENT.find((n) => n.id === id), pinned }));
-  deleteNote.mockResolvedValue(1);
+  trashNote.mockResolvedValue(1);
+  setNoteArchived.mockResolvedValue({ id: 2, archivedAt: "2026-12-20T10:00:00.000Z" });
 });
 
 describe("Recent Notes page", () => {
@@ -217,10 +219,10 @@ describe("Recent Notes page", () => {
     await waitFor(() => expect(setNotePinned).toHaveBeenCalledWith(1, true));
 
     const card = screen.getByRole("heading", { name: "Middle note" }).closest(".note-card");
-    await user.click(within(card).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete this note?" });
-    await user.click(within(dialog).getByRole("button", { name: "Delete note" }));
-    await waitFor(() => expect(deleteNote).toHaveBeenCalledWith(3));
+    await user.click(within(card).getByRole("button", { name: "Trash" }));
+    const dialog = await screen.findByRole("dialog", { name: "Move this note to Trash?" });
+    await user.click(within(dialog).getByRole("button", { name: "Move to Trash" }));
+    await waitFor(() => expect(trashNote).toHaveBeenCalledWith(3));
     expect(screen.queryByText("Middle note")).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Search recent notes"), "nothing");
