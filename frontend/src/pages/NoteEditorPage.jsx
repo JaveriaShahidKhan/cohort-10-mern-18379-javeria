@@ -4,7 +4,7 @@ import Alert from "../components/Alert";
 import Loader from "../components/Loader";
 import NoteEditor from "../components/NoteEditor";
 import { apiErrorMessage } from "../api/axiosInstance";
-import { createNote, getNote, updateNote } from "../api/notes.api";
+import { createNote, getNote, recordNoteViewOnce, updateNote } from "../api/notes.api";
 import { CATEGORIES, DEFAULT_CATEGORY } from "../constants/categories";
 
 export default function NoteEditorPage() {
@@ -43,6 +43,9 @@ export default function NoteEditorPage() {
         setContent(note.content || "");
         setCategory(note.category || DEFAULT_CATEGORY);
         setError("");
+        // Record the open once per view; tracking failures must never stop the
+        // editor from working (the note may have just been deleted elsewhere).
+        recordNoteViewOnce(id).catch(() => {});
       } catch (requestError) {
         if (!signal?.cancelled) setLoadError(apiErrorMessage(requestError));
       } finally {

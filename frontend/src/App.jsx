@@ -5,10 +5,12 @@ import ProtectedLayout from "./components/ProtectedLayout";
 import { AuthProvider } from "./context/AuthContext";
 import AllNotes from "./pages/AllNotes";
 import Dashboard from "./pages/Dashboard";
+import Favorites from "./pages/Favorites";
 import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
 import Profile from "./pages/Profile";
+import Recent from "./pages/Recent";
 import ResetPassword from "./pages/ResetPassword";
 import Signup from "./pages/Signup";
 
@@ -29,6 +31,8 @@ export default function App() {
             <Route element={<ProtectedLayout />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/notes" element={<AllNotes />} />
+              <Route path="/favorites" element={<Favorites />} />
+              <Route path="/recent" element={<Recent />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/notes/new" element={<NoteEditorPage />} />
               <Route path="/notes/:id" element={<NoteEditorPage />} />

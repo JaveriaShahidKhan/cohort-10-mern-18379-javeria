@@ -4,6 +4,8 @@ const sanitizeHtml = require("sanitize-html");
 const AppError = require("../utils/AppError");
 const { CATEGORIES, DEFAULT_CATEGORY } = require("../constants/categories");
 const noteRepository = require("../repositories/note.repository");
+const favoriteRepository = require("../repositories/favorite.repository");
+const recentNoteRepository = require("../repositories/recentNote.repository");
 
 const ALLOWED_TAGS = [
   "p", "b", "i", "u", "strong", "em",
@@ -29,12 +31,17 @@ function normalizeCategory(category) {
   return category;
 }
 
+function serializeNote(note, overrides = {}) {
+  const plain = typeof note?.toJSON === "function" ? note.toJSON() : { ...note };
+  return { ...plain, ...overrides };
+}
+
 function list(userId, { search, category } = {}) {
   return noteRepository.findAllByUser(userId, search, category || undefined);
 }
 
 async function getOne(userId, id) {
-  const note = await noteRepository.findOneByUser(id, userId);
+  const note = await noteRepository.findOneByUser(id, userId, { includeFavorite: true });
   if (!note) throw AppError.notFound("Note not found");
   return note;
 }
@@ -76,4 +83,63 @@ function getStats(userId) {
   return noteRepository.countByUser(userId);
 }
 
-module.exports = { list, getOne, getStats, create, update, remove, setPinned, sanitizeContent };
+// Favorites are looked up only for the authenticated user; the note join is
+// scoped to the same user as a second line of defence.
+async function listFavorites(userId, { search, category } = {}) {
+  const favorites = await favoriteRepository.findByUser(userId, {
+    search,
+    category: category || undefined,
+  });
+
+  return favorites.map((favorite) => serializeNote(favorite.note, { isFavorite: true }));
+}
+
+async function setFavorite(userId, id, favorite) {
+  const note = await getOne(userId, id);
+
+  if (favorite) await favoriteRepository.add(userId, id);
+  else await favoriteRepository.remove(userId, id);
+
+  return serializeNote(note, { isFavorite: Boolean(favorite) });
+}
+
+// Recent activity is returned in last-viewed order. Notes are joined with an
+// ownership filter, so a deleted or otherwise inaccessible note is excluded.
+async function listRecent(userId, { search, category } = {}) {
+  const rows = await recentNoteRepository.findByUser(userId, {
+    search,
+    category: category || undefined,
+  });
+
+  return rows.map((row) => {
+    const note = serializeNote(row.note, {
+      isFavorite: Boolean(row.note?.favorite || row.note?.isFavorite),
+    });
+    return { ...note, lastViewedAt: row.viewedAt };
+  });
+}
+
+// Tracking verifies ownership first, so opening a missing or someone else's note
+// can never record activity. Reopening updates the single existing row.
+async function recordView(userId, id) {
+  const note = await noteRepository.findOneByUser(id, userId);
+  if (!note) throw AppError.notFound("Note not found");
+
+  const view = await recentNoteRepository.recordView(userId, id);
+  return { noteId: id, lastViewedAt: view.viewedAt };
+}
+
+module.exports = {
+  list,
+  getOne,
+  getStats,
+  create,
+  update,
+  remove,
+  setPinned,
+  listFavorites,
+  setFavorite,
+  listRecent,
+  recordView,
+  sanitizeContent,
+};

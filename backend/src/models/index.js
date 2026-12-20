@@ -1,16 +1,32 @@
-// Model registry: defines both models on the shared connection and wires the one
-// relation the schema has (a user owns many notes).
+// Model registry: defines the shared models and wires the ownership relations.
 const { sequelize } = require("../config/db");
 const defineUser = require("./user.model");
 const defineNote = require("./note.model");
+const defineFavorite = require("./favorite.model");
+const defineRecentNote = require("./recentNote.model");
 const definePasswordResetToken = require("./passwordResetToken.model");
 
 const User = defineUser(sequelize);
 const Note = defineNote(sequelize);
+const Favorite = defineFavorite(sequelize);
+const RecentNote = defineRecentNote(sequelize);
 const PasswordResetToken = definePasswordResetToken(sequelize);
 
 User.hasMany(Note, { foreignKey: "userId", as: "notes", onDelete: "CASCADE" });
 Note.belongsTo(User, { foreignKey: "userId", as: "user" });
+
+User.hasMany(Favorite, { foreignKey: "userId", as: "favorites", onDelete: "CASCADE" });
+Favorite.belongsTo(User, { foreignKey: "userId", as: "user" });
+Note.hasMany(Favorite, { foreignKey: "noteId", as: "favorites", onDelete: "CASCADE" });
+// A note has at most one favorite row per user; the include is filtered by
+// user_id, so this hasOne alias is what the note repositories eager-load.
+Note.hasOne(Favorite, { foreignKey: "noteId", as: "favorite", onDelete: "CASCADE" });
+Favorite.belongsTo(Note, { foreignKey: "noteId", as: "note", onDelete: "CASCADE" });
+
+User.hasMany(RecentNote, { foreignKey: "userId", as: "recentNotes", onDelete: "CASCADE" });
+RecentNote.belongsTo(User, { foreignKey: "userId", as: "user" });
+Note.hasMany(RecentNote, { foreignKey: "noteId", as: "recentNotes", onDelete: "CASCADE" });
+RecentNote.belongsTo(Note, { foreignKey: "noteId", as: "note", onDelete: "CASCADE" });
 
 User.hasMany(PasswordResetToken, {
   foreignKey: "userId",
@@ -19,4 +35,4 @@ User.hasMany(PasswordResetToken, {
 });
 PasswordResetToken.belongsTo(User, { foreignKey: "userId", as: "user" });
 
-module.exports = { sequelize, User, Note, PasswordResetToken };
+module.exports = { sequelize, User, Note, Favorite, RecentNote, PasswordResetToken };

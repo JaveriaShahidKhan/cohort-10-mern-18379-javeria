@@ -151,4 +151,81 @@ describe("note.controller", () => {
 
     expect(error.statusCode).to.equal(500);
   });
+
+  it("favorites answers 200 with the caller's favorite notes and filters", async () => {
+    const listFavorites = sinon.stub(noteService, "listFavorites").resolves([{ id: 2 }]);
+    const res = createResponse();
+
+    const error = await run(
+      noteController.favorites,
+      createRequest({ user: { id: 9 }, query: { search: "plan", category: "Work" } }),
+      res,
+    );
+
+    expect(error).to.equal(undefined);
+    expect(res.body).to.deep.equal({ success: true, data: { notes: [{ id: 2 }] } });
+    expect(listFavorites.calledWith(9, { search: "plan", category: "Work" })).to.equal(true);
+  });
+
+  it("recent answers 200 with the caller's recent notes", async () => {
+    sinon.stub(noteService, "listRecent").resolves([{ id: 3, lastViewedAt: "2026-12-20" }]);
+    const res = createResponse();
+
+    const error = await run(noteController.recent, createRequest({ user: { id: 9 } }), res);
+
+    expect(error).to.equal(undefined);
+    expect(res.statusCode).to.equal(200);
+    expect(res.body.data.notes[0].id).to.equal(3);
+  });
+
+  it("favorite answers 200 with the updated note and boolean state", async () => {
+    const setFavorite = sinon.stub(noteService, "setFavorite").resolves({ id: 5, isFavorite: true });
+    const res = createResponse();
+
+    const error = await run(
+      noteController.favorite,
+      createRequest({ user: { id: 9 }, params: { id: "5" }, body: { favorite: true } }),
+      res,
+    );
+
+    expect(error).to.equal(undefined);
+    expect(res.statusCode).to.equal(200);
+    expect(res.body).to.deep.equal({ success: true, data: { note: { id: 5, isFavorite: true } } });
+    expect(setFavorite.calledWith(9, 5, true)).to.equal(true);
+  });
+
+  it("favorite forwards a 404 from the service", async () => {
+    const failure = Object.assign(new Error("Note not found"), { statusCode: 404 });
+    sinon.stub(noteService, "setFavorite").rejects(failure);
+    const res = createResponse();
+
+    const error = await run(
+      noteController.favorite,
+      createRequest({ user: { id: 9 }, params: { id: "5" }, body: { favorite: true } }),
+      res,
+    );
+
+    expect(error.statusCode).to.equal(404);
+  });
+
+  it("view answers 200 with the recorded timestamp", async () => {
+    const recordView = sinon
+      .stub(noteService, "recordView")
+      .resolves({ noteId: 5, lastViewedAt: "2026-12-20T10:00:00.000Z" });
+    const res = createResponse();
+
+    const error = await run(
+      noteController.view,
+      createRequest({ user: { id: 9 }, params: { id: "5" } }),
+      res,
+    );
+
+    expect(error).to.equal(undefined);
+    expect(res.statusCode).to.equal(200);
+    expect(res.body).to.deep.equal({
+      success: true,
+      data: { view: { noteId: 5, lastViewedAt: "2026-12-20T10:00:00.000Z" } },
+    });
+    expect(recordView.calledWith(9, 5)).to.equal(true);
+  });
 });

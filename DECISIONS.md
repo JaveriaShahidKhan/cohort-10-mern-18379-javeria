@@ -199,3 +199,44 @@ password without revealing whether an email is registered:
 - The reset link points at `${CLIENT_URL}/reset-password?token=...`; the React
   pages `ForgotPassword` and `ResetPassword` are public routes, and the login page
   links to `/forgot-password`.
+
+## D-021 - Favorites and recent activity are separate, per-user tables
+
+Phase 5 adds `favorites` and `recent_notes` rather than more columns on `notes`:
+
+- `favorites` has `(user_id, note_id)` unique, both foreign keys cascading on
+  delete, and indexes on each side. `PATCH /notes/:id/favorite` takes
+  `{ "favorite": true | false }` (same shape as the pin endpoint), is idempotent,
+  and goes through the same user-scoped note lookup so another user's note is a
+  404. Repeating a favorite is a no-op (`findOrCreate` plus the unique index also
+  covers concurrent requests).
+- `recent_notes` has `(user_id, note_id)` unique and a `viewed_at DATETIME(6)`
+  timestamp. `POST /notes/:id/view` verifies ownership, then inserts or updates
+  the single row for that pair, so reopening moves the note to the top instead
+  of adding a duplicate. Retention is bounded at 90 days and 100 entries per
+  user; history is pruned on each view and old rows are excluded from reads.
+  Deleting a note or user cascades the activity rows, and the read query joins
+  the note with the same user id, so deleted or inaccessible notes never show.
+- Note payloads now include a computed `isFavorite` boolean for the caller.
+  It is loaded with a user-filtered include on list/detail queries (no N+1
+  query), and `Note.prototype.toJSON` strips the join object before responding.
+  All existing note fields and endpoint contracts are unchanged.
+- The frontend fetches each collection once and filters/sorts locally, reusing
+  `NoteCard`, `FiltersPanel`, `filterNotes`, `sortNotesBy` and the view-preference
+  helpers. Favorites uses an optimistic remove with rollback on failure; recent
+  notes are recorded once per editor load through a 1.5-second in-flight
+  dedupe so StrictMode remounts and retries do not double-post.
+
+## D-022 - Schema changes run as versioned SQL migrations
+
+Trying to add two tables through boot-time `sequelize.sync()` would leave no
+record of what ran and could eventually tempt `sync({ alter: true })`. Instead
+`backend/migrations/*.sql` are applied in filename order by `config/migrate.js`
+and recorded in `schema_migrations`; migrations are idempotent (`IF NOT EXISTS`)
+and a migration that fails is not recorded, so the next boot retries it. The
+Dockerfile and `.dockerignore` now include `migrations/`. The baseline
+migration creates the pre-Phase-5 tables for a fresh database; existing
+databases no-op on `IF NOT EXISTS` and keep their data. `ensureSchema()` stays
+after migrations only as the legacy guard for old `notes` tables missing
+`pinned`/`category`. `DB_SYNC=true` now means "apply pending migrations on
+boot" (kept for existing env files).

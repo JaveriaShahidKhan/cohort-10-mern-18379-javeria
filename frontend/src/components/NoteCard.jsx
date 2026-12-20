@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Ellipsis, Pencil, Pin, Trash2 } from "lucide-react";
+import { Ellipsis, Pencil, Pin, Star, Trash2, Clock3 } from "lucide-react";
 import formatDate from "../utils/formatDate";
 import stripHtml from "../utils/stripHtml";
 
@@ -12,6 +12,8 @@ export default function NoteCard({
   deleting = false,
   onTogglePin,
   pinning = false,
+  onToggleFavorite,
+  favoriting = false,
   view = "grid",
   selectable = false,
   selected = false,
@@ -26,6 +28,9 @@ export default function NoteCard({
   const isEmpty = preview === "No content yet";
   const category = note.category || DEFAULT_CATEGORY;
   const pinLabel = note.pinned ? "Unpin note" : "Pin note";
+  const favoriteLabel = note.isFavorite
+    ? `Remove ${note.title} from favorites`
+    : `Add ${note.title} to favorites`;
   const editHref = `/notes/${note.id}`;
   const isList = view === "list";
 
@@ -76,6 +81,12 @@ export default function NoteCard({
     onTogglePin?.(note);
   }
 
+  function handleToggleFavorite() {
+    setMenuOpen(false);
+    if (favoriting) return;
+    onToggleFavorite?.(note);
+  }
+
   function handleDelete() {
     setMenuOpen(false);
     onDelete?.(note);
@@ -115,6 +126,22 @@ export default function NoteCard({
             <path d="M12 17v5" />
             <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
           </svg>
+        </button>
+
+        <button
+          type="button"
+          className={`note-card__favorite${note.isFavorite ? " note-card__favorite--active" : ""}`}
+          onClick={handleToggleFavorite}
+          disabled={favoriting}
+          aria-pressed={Boolean(note.isFavorite)}
+          aria-label={favoriteLabel}
+          title={favoriteLabel}
+        >
+          <Star
+            size={17}
+            aria-hidden="true"
+            fill={note.isFavorite ? "currentColor" : "none"}
+          />
         </button>
 
         <div className="note-card__menu-wrap">
@@ -163,6 +190,20 @@ export default function NoteCard({
               <button
                 type="button"
                 role="menuitem"
+                className="note-card__menu-item"
+                onClick={handleToggleFavorite}
+                disabled={favoriting}
+              >
+                <Star
+                  size={15}
+                  aria-hidden="true"
+                  fill={note.isFavorite ? "currentColor" : "none"}
+                />
+                {note.isFavorite ? "Remove from favorites" : "Add to favorites"}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
                 className="note-card__menu-item note-card__menu-item--danger"
                 onClick={handleDelete}
                 disabled={deleting}
@@ -181,9 +222,16 @@ export default function NoteCard({
       </Link>
 
       <footer className="note-card__footer">
-        <time className="note-card__meta" dateTime={note.updatedAt}>
-          Updated {formatDate(note.updatedAt)}
-        </time>
+        {note.lastViewedAt ? (
+          <time className="note-card__meta" dateTime={note.lastViewedAt}>
+            <Clock3 size={13} aria-hidden="true" />
+            Last viewed {formatDate(note.lastViewedAt)}
+          </time>
+        ) : (
+          <time className="note-card__meta" dateTime={note.updatedAt}>
+            Updated {formatDate(note.updatedAt)}
+          </time>
+        )}
         <div className="note-card__actions">
           <Link className="note-card__action note-card__edit" to={editHref} title={`Edit ${note.title}`}>
             <Pencil size={14} aria-hidden="true" />

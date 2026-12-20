@@ -10,13 +10,14 @@ vi.mock("../api/notes.api", () => ({
   getNotesStats: vi.fn(),
   deleteNote: vi.fn(),
   setNotePinned: vi.fn(),
+  setNoteFavorite: vi.fn(),
 }));
 
 vi.mock("../context/AuthContext", () => ({
   useAuth: () => ({ user: { id: 1, name: "Javeria Shahid Khan", email: "javeria@example.com" } }),
 }));
 
-import { getNotes, getNotesStats } from "../api/notes.api";
+import { getNotes, getNotesStats, setNoteFavorite } from "../api/notes.api";
 
 const NOTES = [
   {
@@ -237,4 +238,32 @@ describe("Dashboard", () => {
     },
     7000,
   );
+
+  test("toggles favorite from a dashboard card optimistically and restores on failure", async () => {
+    let rejectFavorite;
+    setNoteFavorite.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectFavorite = reject;
+      }),
+    );
+    const user = userEvent.setup();
+    renderDashboard();
+
+    const card = (await screen.findByText("Alpha note")).closest(".note-card");
+    await user.click(within(card).getByRole("button", { name: "Add Alpha note to favorites" }));
+
+    expect(setNoteFavorite).toHaveBeenCalledWith(1, true);
+    expect(within(card).getByRole("button", { name: "Remove Alpha note from favorites" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    rejectFavorite({ response: { data: { message: "Favorite update failed" } } });
+
+    expect(await screen.findByText("Favorite update failed")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Add Alpha note to favorites" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
 });

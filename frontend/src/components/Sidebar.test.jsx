@@ -28,6 +28,8 @@ function renderSidebar(initialEntries = ["/"]) {
       <Routes>
         <Route path="/" element={<p>dashboard page</p>} />
         <Route path="/notes" element={<p>all notes page</p>} />
+        <Route path="/favorites" element={<p>favorites page</p>} />
+        <Route path="/recent" element={<p>recent page</p>} />
         <Route path="/notes/new" element={<p>new note page</p>} />
         <Route path="/notes/:id" element={<p>note editor page</p>} />
         <Route path="/profile" element={<p>profile page</p>} />
@@ -52,9 +54,10 @@ describe("Sidebar", () => {
     expect(within(sidebar).getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
     expect(within(sidebar).getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
     expect(within(sidebar).getByRole("link", { name: "All Notes" })).toHaveAttribute("href", "/notes");
-    expect(within(sidebar).getByLabelText("Favorites (coming soon)")).toHaveAttribute("aria-disabled", "true");
-    expect(within(sidebar).getByLabelText("Recent (coming soon)")).toHaveAttribute("aria-disabled", "true");
-    expect(within(sidebar).queryByRole("link", { name: /Favorites/ })).not.toBeInTheDocument();
+    expect(within(sidebar).getByRole("link", { name: "Favorites" })).toHaveAttribute("href", "/favorites");
+    expect(within(sidebar).getByRole("link", { name: "Recent" })).toHaveAttribute("href", "/recent");
+    expect(within(sidebar).queryByLabelText("Favorites (coming soon)")).not.toBeInTheDocument();
+    expect(within(sidebar).queryByLabelText("Recent (coming soon)")).not.toBeInTheDocument();
 
     const organization = within(sidebar).getByRole("navigation", { name: "Organization" });
     expect(within(organization).getByLabelText("Archive (coming soon)")).toBeInTheDocument();
@@ -90,6 +93,38 @@ describe("Sidebar", () => {
     expect(within(sidebar).getByRole("link", { name: "All Notes" })).toHaveAttribute("aria-current", "page");
     expect(within(sidebar).getByRole("link", { name: "All Notes" })).toHaveClass("sidebar__item--active");
     expect(within(sidebar).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
+  });
+
+  test("highlights Favorites on /favorites and Recent on /recent only", () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/favorites"]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+    let sidebar = desktopSidebar();
+    expect(within(sidebar).getByRole("link", { name: "Favorites" })).toHaveAttribute("aria-current", "page");
+    expect(within(sidebar).getByRole("link", { name: "Recent" })).not.toHaveAttribute("aria-current");
+    expect(within(sidebar).getByRole("link", { name: "All Notes" })).not.toHaveAttribute("aria-current");
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/recent"]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+    sidebar = desktopSidebar();
+    expect(within(sidebar).getByRole("link", { name: "Recent" })).toHaveAttribute("aria-current", "page");
+    expect(within(sidebar).getByRole("link", { name: "Favorites" })).not.toHaveAttribute("aria-current");
+  });
+
+  test("navigates to Favorites and Recent from the sidebar", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+
+    await user.click(within(desktopSidebar()).getByRole("link", { name: "Favorites" }));
+    expect(await screen.findByText("favorites page")).toBeInTheDocument();
+    await user.click(within(desktopSidebar()).getByRole("link", { name: "Recent" }));
+    expect(await screen.findByText("recent page")).toBeInTheDocument();
   });
 
   test("highlights All Notes while editing a single note", () => {
@@ -169,7 +204,8 @@ describe("Sidebar", () => {
         "New Note",
         "Dashboard",
         "All Notes",
-        "Favorites — coming soon",
+        "Favorites",
+        "Recent",
         "Archive — coming soon",
         "AI Assistant — coming soon",
         "Profile",

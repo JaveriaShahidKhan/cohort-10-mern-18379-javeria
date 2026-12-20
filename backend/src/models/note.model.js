@@ -38,5 +38,15 @@ module.exports = (sequelize) => {
     },
   );
 
+  // Every note payload carries the caller's favorite flag. The loaded Favorite
+  // association is an implementation detail and never leaves the API.
+  Note.prototype.toJSON = function toJSON() {
+    const values = { ...this.get() };
+    const favorite = values.favorite;
+    delete values.favorite;
+    values.isFavorite = Boolean(favorite);
+    return values;
+  };
+
   return Note;
 };

@@ -52,4 +52,37 @@ const stats = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { stats: counts } });
 });
 
-module.exports = { list, getOne, stats, create, update, remove, pin };
+const favorites = asyncHandler(async (req, res) => {
+  const notes = await noteService.listFavorites(req.user.id, {
+    search: req.query.search,
+    category: req.query.category,
+  });
+  res.json({ success: true, data: { notes } });
+});
+
+const recent = asyncHandler(async (req, res) => {
+  const notes = await noteService.listRecent(req.user.id, {
+    search: req.query.search,
+    category: req.query.category,
+  });
+  res.json({ success: true, data: { notes } });
+});
+
+const favorite = asyncHandler(async (req, res) => {
+  const note = await noteService.setFavorite(req.user.id, Number(req.params.id), req.body.favorite);
+
+  logger.info(
+    { userId: req.user.id, noteId: note.id, favorite: note.isFavorite },
+    note.isFavorite ? "note favorited" : "note unfavorited",
+  );
+  res.json({ success: true, data: { note } });
+});
+
+const view = asyncHandler(async (req, res) => {
+  const recentView = await noteService.recordView(req.user.id, Number(req.params.id));
+
+  logger.info({ userId: req.user.id, noteId: recentView.noteId }, "note viewed");
+  res.json({ success: true, data: { view: recentView } });
+});
+
+module.exports = { list, getOne, stats, create, update, remove, pin, favorites, recent, favorite, view };

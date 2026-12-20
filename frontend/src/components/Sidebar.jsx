@@ -27,8 +27,8 @@ const ICON_SIZE = 19;
 const MAIN_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/notes", label: "All Notes", icon: FileText },
-  { label: "Favorites", icon: Star, soon: true },
-  { label: "Recent", icon: Clock3, soon: true },
+  { to: "/favorites", label: "Favorites", icon: Star, end: true },
+  { to: "/recent", label: "Recent", icon: Clock3, end: true },
 ];
 
 const ORGANIZATION_ITEMS = [

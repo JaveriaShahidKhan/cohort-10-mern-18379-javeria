@@ -6,7 +6,7 @@ import Loader from "../components/Loader";
 import NoteCard from "../components/NoteCard";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
-import { deleteNote, getNotes, getNotesStats, setNotePinned } from "../api/notes.api";
+import { deleteNote, getNotes, getNotesStats, setNoteFavorite, setNotePinned } from "../api/notes.api";
 import { getFirstName, getGreeting } from "../utils/greeting";
 import sortNotes from "../utils/sortNotes";
 import { CATEGORIES } from "../constants/categories";
@@ -36,6 +36,7 @@ export default function Dashboard() {
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [pinningId, setPinningId] = useState(null);
+  const [favoritePendingIds, setFavoritePendingIds] = useState(() => new Set());
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState(false);
   const loadedOnceRef = useRef(false);
@@ -148,6 +149,41 @@ export default function Dashboard() {
       setError(apiErrorMessage(requestError));
     } finally {
       setPinningId(null);
+    }
+  }
+
+  async function toggleFavorite(note) {
+    if (favoritePendingIds.has(note.id)) return;
+
+    const nextFavorite = !note.isFavorite;
+    setFavoritePendingIds((current) => new Set(current).add(note.id));
+    setNotes((current) =>
+      current.map((item) => (item.id === note.id ? { ...item, isFavorite: nextFavorite } : item)),
+    );
+
+    try {
+      const updated = await setNoteFavorite(note.id, nextFavorite);
+      setNotes((current) =>
+        current.map((item) =>
+          item.id === note.id
+            ? { ...item, ...updated, isFavorite: Boolean(updated.isFavorite) }
+            : item,
+        ),
+      );
+      setError("");
+    } catch (requestError) {
+      setNotes((current) =>
+        current.map((item) =>
+          item.id === note.id ? { ...item, isFavorite: Boolean(note.isFavorite) } : item,
+        ),
+      );
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setFavoritePendingIds((current) => {
+        const next = new Set(current);
+        next.delete(note.id);
+        return next;
+      });
     }
   }
 
@@ -282,6 +318,8 @@ export default function Dashboard() {
               deleting={deleting && pendingDelete?.id === note.id}
               onTogglePin={togglePin}
               pinning={pinningId === note.id}
+              onToggleFavorite={toggleFavorite}
+              favoriting={favoritePendingIds.has(note.id)}
             />
           ))}
         </div>

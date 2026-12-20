@@ -14,9 +14,10 @@ vi.mock("../api/notes.api", () => ({
   getNote: vi.fn(),
   createNote: vi.fn(),
   updateNote: vi.fn(),
+  recordNoteViewOnce: vi.fn(),
 }));
 
-import { createNote, getNote, updateNote } from "../api/notes.api";
+import { createNote, getNote, recordNoteViewOnce, updateNote } from "../api/notes.api";
 
 function renderAt(path) {
   return render(
@@ -33,6 +34,7 @@ function renderAt(path) {
 describe("NoteEditorPage category dropdown", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    recordNoteViewOnce.mockResolvedValue({ noteId: 1 });
   });
 
   test("new note defaults to Personal and saves the chosen category", async () => {
@@ -109,6 +111,36 @@ describe("NoteEditorPage category dropdown", () => {
         category: "Ideas",
       }),
     );
+  });
+
+  test("records a view once for an opened note, but never for a new or failed load", async () => {
+    getNote.mockResolvedValue({ id: 5, title: "Old title", content: "", category: "Study" });
+    const { unmount } = renderAt("/notes/5");
+
+    await screen.findByLabelText("Title");
+    await waitFor(() => expect(recordNoteViewOnce).toHaveBeenCalledWith("5"));
+    expect(recordNoteViewOnce).toHaveBeenCalledTimes(1);
+    unmount();
+
+    recordNoteViewOnce.mockClear();
+    renderAt("/notes/new");
+    expect(recordNoteViewOnce).not.toHaveBeenCalled();
+
+    getNote.mockRejectedValueOnce({ response: { data: { message: "Not found" } } });
+    renderAt("/notes/404");
+    expect(await screen.findByText("Not found")).toBeInTheDocument();
+    expect(recordNoteViewOnce).not.toHaveBeenCalled();
+  });
+
+  test("keeps the editor usable when activity tracking fails", async () => {
+    getNote.mockResolvedValue({ id: 5, title: "Still editable", content: "", category: "Work" });
+    recordNoteViewOnce.mockRejectedValueOnce(new Error("tracking unavailable"));
+
+    renderAt("/notes/5");
+
+    expect(await screen.findByLabelText("Title")).toHaveValue("Still editable");
+    expect(screen.getByRole("button", { name: "Save note" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   test("shows an in-page loading state while an existing note is fetched", async () => {

@@ -37,3 +37,46 @@ export async function getNotesStats() {
   const response = await api.get("/notes/stats");
   return response.data.data.stats;
 }
+
+export async function setNoteFavorite(id, favorite) {
+  const response = await api.patch(`/notes/${id}/favorite`, { favorite });
+  return response.data.data.note;
+}
+
+export async function getFavoriteNotes(search, category) {
+  const params = {};
+  if (search) params.search = search;
+  if (category) params.category = category;
+  const response = await api.get("/notes/favorites", { params });
+  return response.data.data.notes;
+}
+
+export async function getRecentNotes(search, category) {
+  const params = {};
+  if (search) params.search = search;
+  if (category) params.category = category;
+  const response = await api.get("/notes/recent", { params });
+  return response.data.data.notes;
+}
+
+export async function recordNoteView(id) {
+  const response = await api.post(`/notes/${id}/view`);
+  return response.data.data.view;
+}
+
+// Opening the same note twice in quick succession (React StrictMode remounts,
+// retries, fast back/forward) should produce one tracking request. A later
+// reopen after the short window records a fresh view and updates the timestamp.
+const VIEW_DEDUPE_WINDOW_MS = 1500;
+const viewRequests = new Map();
+
+export function recordNoteViewOnce(id) {
+  const key = String(id);
+  const now = Date.now();
+  const existing = viewRequests.get(key);
+  if (existing && now - existing.at < VIEW_DEDUPE_WINDOW_MS) return existing.promise;
+
+  const promise = recordNoteView(id);
+  viewRequests.set(key, { at: now, promise });
+  return promise;
+}

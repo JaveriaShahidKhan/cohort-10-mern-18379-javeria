@@ -1,8 +1,10 @@
 const env = require("./config/env");
 const logger = require("./config/logger");
 const { connectDatabase } = require("./config/db");
+const { runMigrations } = require("./config/migrate");
 const { ensureSchema } = require("./config/schema");
-// Requiring the model registry is what gives sequelize.sync() tables to create.
+// Requiring the model registry gives the migration runner and repositories the
+// shared model definitions.
 const { sequelize } = require("./models");
 const app = require("./app");
 
@@ -10,9 +12,12 @@ async function start() {
   await connectDatabase();
 
   if (env.dbSync) {
-    await sequelize.sync();
+    // Versioned SQL migrations own all schema changes; ensureSchema remains a
+    // legacy guard for databases created before the notes.pinned/category
+    // columns existed.
+    const applied = await runMigrations();
     await ensureSchema();
-    logger.info("database schema synced");
+    logger.info({ applied }, "database migrations complete");
   }
 
   const server = app.listen(env.port, () => {

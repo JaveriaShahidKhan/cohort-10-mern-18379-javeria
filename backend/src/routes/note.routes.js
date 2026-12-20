@@ -76,14 +76,29 @@ const pinRules = [
     .toBoolean(),
 ];
 
-// "/stats" must be declared before "/:id", otherwise Express matches "stats"
-// as an id and the id validation rejects it.
+const favoriteRules = [
+  ...idRule,
+  body("favorite")
+    .exists({ values: "null" })
+    .withMessage("favorite is required")
+    .bail()
+    .isBoolean()
+    .withMessage("favorite must be true or false")
+    .toBoolean(),
+];
+
+// Literal paths ("/stats", "/favorites", "/recent") must be declared before
+// "/:id", otherwise Express matches them as an id and id validation rejects them.
 router.get("/", validate(searchRules), noteController.list);
 router.get("/stats", noteController.stats);
+router.get("/favorites", validate(searchRules), noteController.favorites);
+router.get("/recent", validate(searchRules), noteController.recent);
 router.get("/:id", validate(idRule), noteController.getOne);
 router.post("/", validate(createRules), noteController.create);
 router.put("/:id", validate(updateRules), noteController.update);
 router.patch("/:id/pin", validate(pinRules), noteController.pin);
+router.patch("/:id/favorite", validate(favoriteRules), noteController.favorite);
+router.post("/:id/view", validate(idRule), noteController.view);
 router.delete("/:id", validate(idRule), noteController.remove);
 
 module.exports = router;

@@ -19,6 +19,8 @@ function renderCard(overrides = {}) {
     deleting: false,
     onTogglePin: vi.fn(),
     pinning: false,
+    onToggleFavorite: vi.fn(),
+    favoriting: false,
     ...overrides,
   };
 
@@ -59,6 +61,47 @@ describe("NoteCard pin icon", () => {
     await user.click(screen.getByRole("button", { name: "Pin note" }));
 
     expect(props.onTogglePin).toHaveBeenCalledWith(baseNote);
+  });
+
+  test("renders an accessible favorite button, active state and toggles without opening the note", async () => {
+    const user = userEvent.setup();
+    const props = renderCard({ note: { ...baseNote, isFavorite: true } });
+
+    const favoriteButton = screen.getByRole("button", { name: "Remove Alpha note from favorites" });
+    expect(favoriteButton).toHaveAttribute("aria-pressed", "true");
+    expect(favoriteButton.className).toContain("note-card__favorite--active");
+    expect(favoriteButton).toHaveAttribute("title", "Remove Alpha note from favorites");
+
+    await user.click(favoriteButton);
+    expect(props.onToggleFavorite).toHaveBeenCalledWith({ ...baseNote, isFavorite: true });
+  });
+
+  test("shows Add to favorites for a note that is not a favorite and disables while in flight", () => {
+    renderCard({ note: { ...baseNote, isFavorite: false }, favoriting: true });
+
+    const favoriteButton = screen.getByRole("button", { name: "Add Alpha note to favorites" });
+    expect(favoriteButton).toHaveAttribute("aria-pressed", "false");
+    expect(favoriteButton).toBeDisabled();
+  });
+
+  test("offers favorite toggle in the overflow menu too", async () => {
+    const user = userEvent.setup();
+    const props = renderCard();
+
+    await user.click(screen.getByRole("button", { name: "More actions for Alpha note" }));
+    const menu = screen.getByRole("menu", { name: "Actions for Alpha note" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Add to favorites" }));
+
+    expect(props.onToggleFavorite).toHaveBeenCalledWith(baseNote);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  test("shows last-viewed information for recent notes", () => {
+    const lastViewedAt = "2026-12-20T09:30:00.000Z";
+    renderCard({ note: { ...baseNote, lastViewedAt } });
+
+    expect(screen.getByText(/^Last viewed /)).toHaveAttribute("dateTime", lastViewedAt);
+    expect(screen.queryByText(/^Updated /)).not.toBeInTheDocument();
   });
 
   test("is disabled while the pin request is in flight", () => {

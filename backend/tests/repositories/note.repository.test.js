@@ -41,6 +41,29 @@ describe("note.repository", () => {
     expect(findOne.firstCall.args[0]).to.deep.equal({ where: { id: 1, userId: 5 } });
   });
 
+  it("findOneByUser can include the caller's favorite flag", async () => {
+    const findOne = sinon.stub(Note, "findOne").resolves({ id: 1 });
+
+    await noteRepository.findOneByUser(1, 5, { includeFavorite: true });
+
+    const options = findOne.firstCall.args[0];
+    expect(options.where).to.deep.equal({ id: 1, userId: 5 });
+    expect(options.include[0].as).to.equal("favorite");
+    expect(options.include[0].required).to.equal(false);
+    expect(options.include[0].where).to.deep.equal({ userId: 5 });
+  });
+
+  it("findAllByUser includes the caller's favorite flag without changing the sort", async () => {
+    const findAll = sinon.stub(Note, "findAll").resolves([]);
+
+    await noteRepository.findAllByUser(5);
+
+    const options = findAll.firstCall.args[0];
+    expect(options.include[0].as).to.equal("favorite");
+    expect(options.include[0].where).to.deep.equal({ userId: 5 });
+    expect(options.order).to.deep.equal([["pinned", "DESC"], ["updatedAt", "DESC"], ["id", "DESC"]]);
+  });
+
   it("create stores the owner, the fields and the category", async () => {
     const create = sinon.stub(Note, "create").resolves({ id: 2 });
 

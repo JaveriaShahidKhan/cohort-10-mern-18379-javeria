@@ -9,9 +9,10 @@ vi.mock("../api/notes.api", () => ({
   getNotes: vi.fn(),
   deleteNote: vi.fn(),
   setNotePinned: vi.fn(),
+  setNoteFavorite: vi.fn(),
 }));
 
-import { deleteNote, getNotes, setNotePinned } from "../api/notes.api";
+import { deleteNote, getNotes, setNoteFavorite, setNotePinned } from "../api/notes.api";
 
 const longBody = `${"lorem ipsum ".repeat(20)}needleword`;
 
@@ -863,5 +864,46 @@ describe("All Notes card actions", () => {
     expect(await screen.findByText("Something went wrong. Please try again.")).toBeInTheDocument();
     expect(cardFor("Beta ideas")).toBeInTheDocument();
     expect(screen.queryByText("Note deleted")).not.toBeInTheDocument();
+  });
+
+  test("toggles favorite optimistically and rolls back when the request fails", async () => {
+    let rejectFavorite;
+    setNoteFavorite.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectFavorite = reject;
+      }),
+    );
+    const { user } = await renderLoaded();
+    const card = cardFor("Beta ideas");
+
+    await user.click(within(card).getByRole("button", { name: "Add Beta ideas to favorites" }));
+
+    expect(setNoteFavorite).toHaveBeenCalledWith(1, true);
+    expect(
+      within(card).getByRole("button", { name: "Remove Beta ideas from favorites" }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    rejectFavorite({ response: { data: { message: "Favorite update failed" } } });
+
+    expect(await screen.findByText("Favorite update failed")).toBeInTheDocument();
+    expect(
+      within(card).getByRole("button", { name: "Add Beta ideas to favorites" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(getNotes).toHaveBeenCalledTimes(1);
+  });
+
+  test("keeps the favorite state returned by the server after a successful toggle", async () => {
+    setNoteFavorite.mockResolvedValueOnce({ id: 2, title: "Alpha work plan", isFavorite: true });
+    const { user } = await renderLoaded();
+    const card = cardFor("Alpha work plan");
+
+    await user.click(within(card).getByRole("button", { name: "Add Alpha work plan to favorites" }));
+
+    await waitFor(() =>
+      expect(
+        within(card).getByRole("button", { name: "Remove Alpha work plan from favorites" }),
+      ).toHaveAttribute("aria-pressed", "true"),
+    );
+    expect(getNotes).toHaveBeenCalledTimes(1);
   });
 });
