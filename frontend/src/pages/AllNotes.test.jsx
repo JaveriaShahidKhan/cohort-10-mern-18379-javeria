@@ -85,7 +85,7 @@ async function openFilters(user) {
 async function applyFilters(user, configure) {
   const dialog = await openFilters(user);
   await configure(dialog);
-  await user.click(within(dialog).getByRole("button", { name: "Apply Filters" }));
+  await user.click(within(dialog).getByRole("button", { name: "Apply" }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument());
 }
 
@@ -171,14 +171,36 @@ describe("All Notes search and filters", () => {
     expect(cardTitles()).toEqual(["Zeta personal"]);
   });
 
-  test("opens the Filters panel with labelled controls, saved search help, tags and active filters", async () => {
+  test("toggles the Filters popover from the Filter toolbar button", async () => {
+    const { user } = await renderLoaded();
+    const filterButton = screen.getByRole("button", { name: "Filter" });
+
+    await user.click(filterButton);
+    await screen.findByRole("dialog", { name: "Filters" });
+    expect(filterButton).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(filterButton);
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+    expect(filterButton).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("opens an anchored Filters popover with labelled controls, tags and active filters", async () => {
     const { user } = await renderLoaded();
     const dialog = await openFilters(user);
+
+    expect(dialog).toHaveClass("filters-popover");
+    expect(document.querySelector(".filters-overlay")).not.toBeNull();
+    expect(dialog.querySelector(".filters-popover__header")).not.toBeNull();
+    expect(dialog.querySelector(".filters-popover__body")).not.toBeNull();
+    expect(dialog.querySelector(".filters-popover__footer")).not.toBeNull();
 
     expect(screen.getByRole("button", { name: "Filter" })).toHaveAttribute("aria-expanded", "true");
     expect(within(dialog).getByRole("heading", { name: "Filters" })).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "Saved Searches" })).toBeInTheDocument();
-    expect(within(dialog).getByText("Save your frequently used filters for quick access.")).toBeInTheDocument();
+    const saveSearch = within(dialog).getByRole("button", { name: "Save search" });
+    expect(saveSearch).toBeDisabled();
+    expect(saveSearch).toHaveTextContent("");
+    expect(saveSearch.querySelector("svg")).not.toBeNull();
     expect(within(dialog).getByLabelText("Search name")).toHaveAttribute("placeholder", "Name this search");
     expect(within(dialog).getByLabelText("Status")).toHaveValue("");
     expect(within(dialog).getByLabelText("Status")).toHaveDisplayValue("All Notes");
@@ -193,8 +215,8 @@ describe("All Notes search and filters", () => {
     expect(within(dialog).getByLabelText("Edited to")).toHaveValue("");
     expect(within(dialog).getByRole("heading", { name: "Active Filters" })).toBeInTheDocument();
     expect(within(dialog).getByText("No active filters")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Clear All Filters" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Apply Filters" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Clear All" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Apply" })).toBeInTheDocument();
   });
 
   test("filters by category, combines it with search and exposes active Filter state", async () => {
@@ -247,14 +269,14 @@ describe("All Notes search and filters", () => {
     expect(cardTitles()).toEqual(["Beta ideas", "Gamma study"]);
 
     const dialog = await openFilters(user);
-    await user.click(within(dialog).getByRole("button", { name: "Clear All Filters" }));
+    await user.click(within(dialog).getByRole("button", { name: "Clear All" }));
     expect(within(dialog).getByLabelText("Created from")).toHaveValue("");
     expect(within(dialog).getByLabelText("Created to")).toHaveValue("");
     expect(cardTitles()).toHaveLength(4);
 
     changeDate(dialog, "Edited from", "2026-12-14");
     changeDate(dialog, "Edited to", "2026-12-15");
-    await user.click(within(dialog).getByRole("button", { name: "Apply Filters" }));
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument());
     expect(cardTitles()).toEqual(["Beta ideas", "Alpha work plan"]);
   });
@@ -272,19 +294,19 @@ describe("All Notes search and filters", () => {
     expect(within(dialog).getByLabelText("Created from")).toHaveAttribute("aria-invalid", "true");
     expect(within(dialog).getByLabelText("Created to")).toHaveAttribute("aria-invalid", "true");
     expect(within(dialog).getByLabelText("Created to")).toHaveAttribute("min", "2026-12-15");
-    expect(within(dialog).getByRole("button", { name: "Apply Filters" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Apply" })).toBeDisabled();
 
     await user.type(within(dialog).getByLabelText("Search name"), "Broken range");
-    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Save search" })).toBeDisabled();
 
     changeDate(dialog, "Created from", "2026-12-10");
     expect(
       within(dialog).queryByText("Created start date must be on or before the end date."),
     ).not.toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Apply Filters" })).toBeEnabled();
-    expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Apply" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Save search" })).toBeEnabled();
 
-    await user.click(within(dialog).getByRole("button", { name: "Apply Filters" }));
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument());
     expect(cardTitles()).toEqual(["Beta ideas"]);
   });
@@ -299,7 +321,7 @@ describe("All Notes search and filters", () => {
     expect(
       within(dialog).getByText("Edited start date must be on or before the end date."),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Apply Filters" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Apply" })).toBeDisabled();
   });
 
   test("shows applied filters as removable chips and updates the active count", async () => {
@@ -329,7 +351,7 @@ describe("All Notes search and filters", () => {
     expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
   });
 
-  test("Clear All Filters resets the actual applied filters and draft selections", async () => {
+  test("Clear All resets the actual applied filters and draft selections", async () => {
     const { user } = await renderLoaded();
     await applyCategory(user, "Work");
     expect(cardTitles()).toEqual(["Alpha work plan"]);
@@ -338,7 +360,7 @@ describe("All Notes search and filters", () => {
     expect(within(dialog).getByLabelText("Category")).toHaveValue("Work");
     expect(within(dialog).getByText("Category: Work")).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole("button", { name: "Clear All Filters" }));
+    await user.click(within(dialog).getByRole("button", { name: "Clear All" }));
 
     expect(screen.getByRole("dialog", { name: "Filters" })).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Category")).toHaveValue("");
@@ -346,12 +368,12 @@ describe("All Notes search and filters", () => {
     expect(cardTitles()).toHaveLength(4);
     expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole("button", { name: "Apply Filters" }));
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument());
     expect(cardTitles()).toHaveLength(4);
   });
 
-  test("does not change results when closing without applying and resets the draft on reopen", async () => {
+  test("closes on close icon, outside click and Escape without changing results or retaining the draft", async () => {
     const { user } = await renderLoaded();
     await applyCategory(user, "Work");
 
@@ -366,15 +388,20 @@ describe("All Notes search and filters", () => {
     expect(within(dialog).getByLabelText("Category")).toHaveValue("Work");
 
     await user.selectOptions(within(dialog).getByLabelText("Category"), "Study");
-    fireEvent.click(document.querySelector(".filters-backdrop"));
-    expect(screen.getByRole("dialog", { name: "Filters" })).toBeInTheDocument();
+    fireEvent.click(document.querySelector(".filters-overlay"));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument());
+    expect(cardTitles()).toEqual(["Alpha work plan"]);
 
+    dialog = await openFilters(user);
+    expect(within(dialog).getByLabelText("Category")).toHaveValue("Work");
+
+    await user.selectOptions(within(dialog).getByLabelText("Category"), "Study");
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument());
     expect(cardTitles()).toEqual(["Alpha work plan"]);
   });
 
-  test("supports focus management, Tab trapping, Escape, clean backdrop close and body scroll lock", async () => {
+  test("supports focus management, Tab trapping, Escape, overlay close and body scroll lock", async () => {
     const { user } = await renderLoaded();
     const filterButton = screen.getByRole("button", { name: "Filter" });
 
@@ -386,7 +413,7 @@ describe("All Notes search and filters", () => {
     expect(closeButton).toHaveFocus();
 
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(within(dialog).getByRole("button", { name: "Apply Filters" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Apply" })).toHaveFocus();
 
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument());
@@ -395,7 +422,7 @@ describe("All Notes search and filters", () => {
 
     await user.click(filterButton);
     await screen.findByRole("dialog", { name: "Filters" });
-    fireEvent.click(document.querySelector(".filters-backdrop"));
+    fireEvent.click(document.querySelector(".filters-overlay"));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument());
     expect(document.body.style.overflow).toBe("");
   });
@@ -405,8 +432,10 @@ describe("All Notes search and filters", () => {
     let dialog = await openFilters(user);
 
     const nameInput = within(dialog).getByLabelText("Search name");
-    const saveButton = within(dialog).getByRole("button", { name: "Save" });
+    const saveButton = within(dialog).getByRole("button", { name: "Save search" });
     expect(saveButton).toBeDisabled();
+    expect(saveButton).toHaveTextContent("");
+    expect(saveButton.querySelector("svg")).not.toBeNull();
 
     await user.type(nameInput, "   ");
     expect(saveButton).toBeDisabled();
@@ -426,7 +455,7 @@ describe("All Notes search and filters", () => {
     expect(stored[0].name).toBe("Pinned work");
     expect(stored[0].filters).toMatchObject({ status: "pinned", category: "Work" });
 
-    await user.click(within(dialog).getByRole("button", { name: "Clear All Filters" }));
+    await user.click(within(dialog).getByRole("button", { name: "Clear All" }));
     expect(within(dialog).getByLabelText("Status")).toHaveValue("");
     expect(within(dialog).getByLabelText("Category")).toHaveValue("");
 
@@ -452,7 +481,7 @@ describe("All Notes search and filters", () => {
     let dialog = await openFilters(first.user);
     await first.user.selectOptions(within(dialog).getByLabelText("Category"), "Study");
     await first.user.type(within(dialog).getByLabelText("Search name"), "Study only");
-    await first.user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await first.user.click(within(dialog).getByRole("button", { name: "Save search" }));
     first.unmount();
 
     const user = userEvent.setup();

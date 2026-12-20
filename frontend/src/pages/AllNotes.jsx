@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Filter,
@@ -24,6 +24,7 @@ import {
   DEFAULT_FILTERS,
   countActiveFilters,
   filterNotes,
+  getActiveFilterChips,
   normalizeFilters,
   removeFilterFrom,
 } from "../utils/noteFilters";
@@ -68,6 +69,7 @@ export default function AllNotes() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortBy, setSortBy] = useState("oldest");
   const [view, setView] = useState(readStoredView);
+  const filterButtonRef = useRef(null);
 
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -296,6 +298,9 @@ export default function AllNotes() {
   const filterButtonLabel = activeFilterCount
     ? `Filter, ${activeFilterCount} active ${activeFilterCount === 1 ? "filter" : "filters"}`
     : "Filter";
+  const activeFilterSummary = getActiveFilterChips(appliedFilters)
+    .map((chip) => chip.label)
+    .join(", ");
 
   return (
     <main className="page all-notes">
@@ -367,6 +372,7 @@ export default function AllNotes() {
           </div>
 
           <button
+            ref={filterButtonRef}
             type="button"
             className={`toolbar-button toolbar-button--filter${
               filtersOpen || activeFilterCount > 0 ? " toolbar-button--active" : ""
@@ -374,6 +380,7 @@ export default function AllNotes() {
             aria-expanded={filtersOpen}
             aria-controls="filters-panel"
             aria-label={filterButtonLabel}
+            title={activeFilterCount > 0 ? `Active filters: ${activeFilterSummary}` : "Filter notes"}
             onClick={() => setFiltersOpen((open) => !open)}
           >
             <Filter size={16} aria-hidden="true" />
@@ -510,6 +517,7 @@ export default function AllNotes() {
 
       {filtersOpen ? (
         <FiltersPanel
+          anchorRef={filterButtonRef}
           appliedFilters={appliedFilters}
           onClose={() => setFiltersOpen(false)}
           onApply={handleApplyFilters}
