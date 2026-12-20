@@ -1,5 +1,5 @@
 // Mirrors the server order (pinned first, then most recently updated) so a pin
-// toggle can update the list in place without refetching.
+// toggle can update the list in place without refetching. Used by the dashboard.
 export default function sortNotes(notes) {
   return [...notes].sort((first, second) => {
     const pinnedDelta = Number(Boolean(second.pinned)) - Number(Boolean(first.pinned));
@@ -11,4 +11,51 @@ export default function sortNotes(notes) {
     // updatedAt is stored with second precision; id keeps ties deterministic.
     return second.id - first.id;
   });
+}
+
+function timestamp(value) {
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? 0 : time;
+}
+
+// The All Notes page lets the visitor pick the order explicitly, so these sorts
+// follow the chosen field directly (pins stay visible but do not override it).
+// Values: oldest/newest (created), updated/least-updated (edited), alpha.
+export function sortNotesBy(notes, sortBy = "updated") {
+  const list = [...notes];
+
+  switch (sortBy) {
+    case "created":
+    case "newest":
+      return list.sort(
+        (first, second) =>
+          timestamp(second.createdAt) - timestamp(first.createdAt) || Number(second.id) - Number(first.id),
+      );
+    case "least-updated":
+      return list.sort(
+        (first, second) =>
+          timestamp(first.updatedAt) - timestamp(second.updatedAt) || Number(first.id) - Number(second.id),
+      );
+    case "oldest":
+      return list.sort(
+        (first, second) =>
+          timestamp(first.createdAt) - timestamp(second.createdAt) || Number(first.id) - Number(second.id),
+      );
+    case "alpha":
+      return list.sort(
+        (first, second) =>
+          String(first.title ?? "").localeCompare(String(second.title ?? ""), undefined, {
+            sensitivity: "base",
+            numeric: true,
+          }) ||
+          timestamp(second.updatedAt) - timestamp(first.updatedAt) ||
+          Number(second.id) - Number(first.id),
+      );
+    case "updated":
+    default:
+      return list.sort(
+        (first, second) =>
+          timestamp(second.updatedAt) - timestamp(first.updatedAt) || Number(second.id) - Number(first.id),
+      );
+  }
 }

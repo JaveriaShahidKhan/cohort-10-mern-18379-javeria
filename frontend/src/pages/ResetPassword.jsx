@@ -11,15 +11,24 @@ export default function ResetPassword() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
+  const [fieldError, setFieldError] = useState(null);
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   function validate() {
-    if (password.length < 8) return "Password must be at least 8 characters";
-    if (!/[A-Za-z]/.test(password)) return "Password must contain a letter";
-    if (!/[0-9]/.test(password)) return "Password must contain a number";
-    if (password !== confirm) return "Passwords do not match";
-    return "";
+    if (password.length < 8) {
+      return { field: "password", message: "Password must be at least 8 characters" };
+    }
+    if (!/[A-Za-z]/.test(password)) {
+      return { field: "password", message: "Password must contain a letter" };
+    }
+    if (!/[0-9]/.test(password)) {
+      return { field: "password", message: "Password must contain a number" };
+    }
+    if (password !== confirm) {
+      return { field: "confirm", message: "Passwords do not match" };
+    }
+    return null;
   }
 
   async function handleSubmit(event) {
@@ -27,11 +36,13 @@ export default function ResetPassword() {
 
     const validationError = validate();
     if (validationError) {
-      setError(validationError);
+      setError(validationError.message);
+      setFieldError(validationError.field);
       return;
     }
 
     setError("");
+    setFieldError(null);
     setSubmitting(true);
     try {
       await resetPassword({ token, password });
@@ -84,8 +95,16 @@ export default function ResetPassword() {
             type="password"
             autoComplete="new-password"
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              if (fieldError === "password") {
+                setFieldError(null);
+                setError("");
+              }
+            }}
             disabled={submitting}
+            aria-invalid={fieldError === "password" ? true : undefined}
+            aria-describedby={fieldError === "password" ? "reset-error" : undefined}
           />
 
           <label htmlFor="confirm">Confirm new password</label>
@@ -94,11 +113,19 @@ export default function ResetPassword() {
             type="password"
             autoComplete="new-password"
             value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
+            onChange={(event) => {
+              setConfirm(event.target.value);
+              if (fieldError === "confirm") {
+                setFieldError(null);
+                setError("");
+              }
+            }}
             disabled={submitting}
+            aria-invalid={fieldError === "confirm" ? true : undefined}
+            aria-describedby={fieldError === "confirm" ? "reset-error" : undefined}
           />
 
-          <Alert>{error}</Alert>
+          <Alert id="reset-error">{error}</Alert>
 
           <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
             {submitting ? "Saving..." : "Save new password"}

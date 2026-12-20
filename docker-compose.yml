@@ -64,7 +64,8 @@ services:
       DB_USER: ${MYSQL_USER:-notesuser}
       DB_PASSWORD: ${MYSQL_PASSWORD:-notespw}
       DB_PUBLIC_KEY_RETRIEVAL: ${DB_PUBLIC_KEY_RETRIEVAL:-true}
-      # The assignment has no migration step: Sequelize syncs the models on boot.
+      # Apply pending SQL migrations from backend/migrations on boot. The legacy
+      # DB_SYNC name is kept so existing .env files keep working.
       DB_SYNC: "true"
       # Auth. JWT_SECRET must be at least 32 characters in production; change the
       # default here for anything but a local run. .env is gitignored.

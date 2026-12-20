@@ -1,39 +1,51 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Alert from "../components/Alert";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, token } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
+  const [fieldError, setFieldError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const redirectTo = location.state?.from || "/";
 
+  // Someone with a session already does not need the login form.
+  if (token) return <Navigate to="/" replace />;
+
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
+    if (fieldError === field) {
+      setFieldError(null);
+      setError("");
+    }
   }
 
   function validate() {
-    if (!form.email.trim()) return "Email is required";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return "Enter a valid email address";
-    if (!form.password) return "Password is required";
-    return "";
+    if (!form.email.trim()) return { field: "email", message: "Email is required" };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      return { field: "email", message: "Enter a valid email address" };
+    }
+    if (!form.password) return { field: "password", message: "Password is required" };
+    return null;
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     const validationError = validate();
     if (validationError) {
-      setError(validationError);
+      setError(validationError.message);
+      setFieldError(validationError.field);
       return;
     }
 
     setError("");
+    setFieldError(null);
     setSubmitting(true);
     try {
       await login({ email: form.email.trim(), password: form.password });
@@ -60,6 +72,8 @@ export default function Login() {
             value={form.email}
             onChange={(event) => update("email", event.target.value)}
             disabled={submitting}
+            aria-invalid={fieldError === "email" ? true : undefined}
+            aria-describedby={fieldError === "email" ? "login-error" : undefined}
           />
 
           <label htmlFor="password">Password</label>
@@ -70,13 +84,15 @@ export default function Login() {
             value={form.password}
             onChange={(event) => update("password", event.target.value)}
             disabled={submitting}
+            aria-invalid={fieldError === "password" ? true : undefined}
+            aria-describedby={fieldError === "password" ? "login-error" : undefined}
           />
 
           <p className="muted auth__forgot">
             <Link to="/forgot-password">Forgot password?</Link>
           </p>
 
-          <Alert>{error}</Alert>
+          <Alert id="login-error">{error}</Alert>
 
           <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
             {submitting ? "Signing in..." : "Sign in"}

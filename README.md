@@ -77,11 +77,17 @@ success and `{ "success": false, "message": "..." }` on error.
 | POST | `/auth/signup` | no | register, 201, 409 on duplicate email |
 | POST | `/auth/login` | no | `{ token, user }`, 401 on bad credentials |
 | GET | `/auth/me` | yes | current user |
-| GET | `/notes` | yes | my notes, `?search=` on title and content |
+| GET | `/notes` | yes | my notes, `?search=` on title and content, `?category=`; each note carries `isFavorite` |
+| GET | `/notes/stats` | yes | `{ total, pinned, thisWeek }` for the signed-in user |
+| GET | `/notes/favorites` | yes | my favorite notes, newest favorite first; supports `?search=` / `?category=` |
+| GET | `/notes/recent` | yes | my recently viewed notes, newest view first, with `lastViewedAt`; supports `?search=` / `?category=` |
 | GET | `/notes/:id` | yes | one note |
 | POST | `/notes` | yes | create, 201 |
-| PUT | `/notes/:id` | yes | update title and/or content |
-| DELETE | `/notes/:id` | yes | delete |
+| PUT | `/notes/:id` | yes | update title, content and/or category |
+| PATCH | `/notes/:id/pin` | yes | `{ pinned: true \| false }`, returns updated note |
+| PATCH | `/notes/:id/favorite` | yes | `{ favorite: true \| false }`, idempotent, returns updated note |
+| POST | `/notes/:id/view` | yes | record that I opened a note; updates `lastViewedAt` for that note only |
+| DELETE | `/notes/:id` | yes | delete (cascades favorites and recent activity) |
 
 Signup and login are rate limited to 20 requests per 15 minutes per IP. Note
 content is sanitised on the server (allow-list: `p b i u strong em ul ol li h1-h3
@@ -114,24 +120,26 @@ backend/
   src/config/env.js       reads and validates every env var, exits on a missing one
   src/config/logger.js    Pino with redaction, pretty in development
   src/config/db.js        Sequelize connection, dialect options, boot retry
-  src/models/             User, Note, relations, hash hidden from toJSON
-  src/middleware/         notFound + global error handler
-  src/utils/              AppError, asyncHandler
-  src/routes/             /api router: health, auth, notes
-  src/repositories/       user + note SQL, notes always scoped by user_id
-  src/services/           auth (bcrypt/JWT) and note (sanitise, ownership) rules
+  src/config/migrate.js   versioned SQL migration runner (records schema_migrations)
+  migrations/             001 baseline + 002 favorites/recent_notes tables and indexes
+  src/models/             User, Note, Favorite, RecentNote, PasswordResetToken, relations
+  src/middleware/         auth + validation + notFound + global error handler
+  src/utils/              AppError, asyncHandler, sanitizeHtml
+  src/routes/             /api router: health, auth, notes (favorites/recent included)
+  src/repositories/       user, note, favorite and recent-note SQL, scoped by user_id
+  src/services/           auth, notes, favorites/recent activity, mail rules
   src/controllers/        thin request/response handlers
   src/app.js              Express app: logging, helmet, cors, routes, 404, errors
-  src/server.js           connect, sync, listen, graceful shutdown
+  src/server.js           connect, run migrations, listen, graceful shutdown
   tests/                  Mocha + Chai + Sinon + Supertest, no real database needed
-                          (services, controllers, repositories, middleware, utils)
-  Dockerfile              node:22-slim, npm ci --omit=dev, non-root
+                          (services, controllers, repositories, migrations, middleware, utils)
+  Dockerfile              node:22-slim, npm ci --omit=dev, non-root; copies src + migrations
 frontend/
   src/api/                axios instance (token, 401 handling) + auth/notes clients
   src/context/            AuthContext: session, login, signup, logout
-  src/components/         Navbar, ProtectedLayout/Route, NoteCard, NoteEditor, ConfirmDialog, Loader, Alert
-  src/pages/              Login, Signup, Dashboard, NoteEditorPage, Profile, NotFound
-  src/utils/              stripHtml (previews), formatDate
+  src/components/         Sidebar, ProtectedLayout, NoteCard, NoteCollectionPage, FiltersPanel, NoteEditor, dialogs
+  src/pages/              Login, Signup, Dashboard, AllNotes, Favorites, Recent, NoteEditorPage, Profile, NotFound
+  src/utils/              stripHtml, formatDate, noteFilters, sortNotes, sortRecentNotes, viewPreference
   nginx.conf              SPA fallback + /api proxy
   Dockerfile              Vite build -> nginx:1.29-alpine
 ```
@@ -139,7 +147,7 @@ frontend/
 ## Checks
 
 ```bash
-npm --prefix backend test          # 63 Mocha specs, no database needed
+npm --prefix backend test          # 129 Mocha specs, no database needed
 npm --prefix backend run coverage  # nyc: lcov.info + text summary
 npm --prefix backend run lint
 npm --prefix frontend test && npm --prefix frontend run lint && npm --prefix frontend run build

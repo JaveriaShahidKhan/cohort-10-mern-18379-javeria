@@ -3,6 +3,8 @@ const sinon = require("sinon");
 
 const noteService = require("../../src/services/note.service");
 const noteRepository = require("../../src/repositories/note.repository");
+const favoriteRepository = require("../../src/repositories/favorite.repository");
+const recentNoteRepository = require("../../src/repositories/recentNote.repository");
 
 function fakeNote(overrides = {}) {
   return {
@@ -223,5 +225,89 @@ describe("note.service", () => {
 
     expect(countByUser.calledWith(12)).to.equal(true);
     expect(result).to.deep.equal({ total: 4, pinned: 1, thisWeek: 2 });
+  });
+
+  it("lists only the caller's favorites with the favorite flag set", async () => {
+    const findByUser = sinon
+      .stub(favoriteRepository, "findByUser")
+      .resolves([{ note: fakeNote({ id: 8, title: "Loved" }) }]);
+
+    const notes = await noteService.listFavorites(3, { search: "love", category: "Work" });
+
+    expect(findByUser.calledWith(3, { search: "love", category: "Work" })).to.equal(true);
+    expect(notes).to.have.length(1);
+    expect(notes[0]).to.include({ id: 8, isFavorite: true });
+  });
+
+  it("favorites an owned note and returns the updated flag", async () => {
+    const note = fakeNote();
+    sinon.stub(noteRepository, "findOneByUser").resolves(note);
+    const add = sinon.stub(favoriteRepository, "add").resolves({ id: 1 });
+
+    const result = await noteService.setFavorite(1, 5, true);
+
+    expect(add.calledWith(1, 5)).to.equal(true);
+    expect(result.id).to.equal(5);
+    expect(result.isFavorite).to.equal(true);
+  });
+
+  it("unfavorites an owned note without touching the note row", async () => {
+    const note = fakeNote();
+    sinon.stub(noteRepository, "findOneByUser").resolves(note);
+    const remove = sinon.stub(favoriteRepository, "remove").resolves(1);
+
+    const result = await noteService.setFavorite(1, 5, false);
+
+    expect(remove.calledWith(1, 5)).to.equal(true);
+    expect(result.isFavorite).to.equal(false);
+  });
+
+  it("returns 404 and never writes a favorite for someone else's note", async () => {
+    sinon.stub(noteRepository, "findOneByUser").resolves(null);
+    const add = sinon.stub(favoriteRepository, "add");
+
+    try {
+      await noteService.setFavorite(2, 5, true);
+      expect.fail("should have thrown");
+    } catch (error) {
+      expect(error.statusCode).to.equal(404);
+      expect(add.called).to.equal(false);
+    }
+  });
+
+  it("lists recent notes with lastViewedAt and the favorite flag", async () => {
+    const viewedAt = new Date("2026-12-20T10:00:00.000Z");
+    const findByUser = sinon.stub(recentNoteRepository, "findByUser").resolves([
+      { note: fakeNote({ id: 4, title: "Recent", favorite: { id: 1 } }), viewedAt },
+    ]);
+
+    const notes = await noteService.listRecent(9, { category: "Study" });
+
+    expect(findByUser.calledWith(9, { search: undefined, category: "Study" })).to.equal(true);
+    expect(notes[0]).to.include({ id: 4, isFavorite: true, lastViewedAt: viewedAt });
+  });
+
+  it("records a view only for an owned note", async () => {
+    const viewedAt = new Date("2026-12-20T11:00:00.000Z");
+    sinon.stub(noteRepository, "findOneByUser").resolves(fakeNote());
+    const recordView = sinon.stub(recentNoteRepository, "recordView").resolves({ viewedAt });
+
+    const result = await noteService.recordView(1, 5);
+
+    expect(recordView.calledWith(1, 5)).to.equal(true);
+    expect(result).to.deep.equal({ noteId: 5, lastViewedAt: viewedAt });
+  });
+
+  it("does not record a view for a missing or someone else's note", async () => {
+    sinon.stub(noteRepository, "findOneByUser").resolves(null);
+    const recordView = sinon.stub(recentNoteRepository, "recordView");
+
+    try {
+      await noteService.recordView(2, 5);
+      expect.fail("should have thrown");
+    } catch (error) {
+      expect(error.statusCode).to.equal(404);
+      expect(recordView.called).to.equal(false);
+    }
   });
 });
