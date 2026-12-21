@@ -55,8 +55,12 @@ const createRules = [
     .isString()
     .withMessage("category must be text")
     .bail()
-    .isIn(CATEGORIES)
-    .withMessage(`category must be one of: ${CATEGORIES.join(", ")}`),
+    .custom((value) => {
+      if (value !== "" && !CATEGORIES.includes(value)) {
+        throw new Error(`category must be one of: ${CATEGORIES.join(", ")}`);
+      }
+      return true;
+    }),
   ...tagIdsRules,
 ];
 
@@ -84,8 +88,12 @@ const updateRules = [
     .isString()
     .withMessage("category must be text")
     .bail()
-    .isIn(CATEGORIES)
-    .withMessage(`category must be one of: ${CATEGORIES.join(", ")}`),
+    .custom((value) => {
+      if (value !== "" && !CATEGORIES.includes(value)) {
+        throw new Error(`category must be one of: ${CATEGORIES.join(", ")}`);
+      }
+      return true;
+    }),
   ...tagIdsRules,
   body().custom((value) => {
     if (

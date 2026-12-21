@@ -109,8 +109,8 @@ success and `{ "success": false, "message": "..." }` on error.
 | GET | `/notes/archive` | yes | my archived notes, newest archived first; supports `?search=` / `?category=` |
 | GET | `/notes/trash` | yes | my trashed notes, newest trashed first; supports `?search=` / `?category=` |
 | GET | `/notes/:id` | yes | one note (any state owned by me, so the editor can show archive/trash actions) |
-| POST | `/notes` | yes | create, 201; requires a non-blank `title` and meaningful `content` (whitespace/empty HTML rejected with 400 `content is required`); optional `tagIds: []` (owned tags only) |
-| PUT | `/notes/:id` | yes | update title, content, category and/or `tagIds` (active notes only; 409 when archived or trashed). Blank titles or visually empty content are rejected with 400; resulting note must still have both. Omitting `tagIds` keeps existing tags; `[]` clears them; another user's tag id is a 404 |
+| POST | `/notes` | yes | create, 201; requires a non-blank `title` and meaningful `content` (whitespace/empty HTML rejected with 400 `content is required`); `category` is optional (`null`, omitted or `""` stores no category; other values must be one of `Personal`, `Work`, `Study`, `Ideas`); optional `tagIds: []` (owned tags only) |
+| PUT | `/notes/:id` | yes | update title, content, category and/or `tagIds` (active notes only; 409 when archived or trashed). Blank titles or visually empty content are rejected with 400; resulting note must still have both. `category: null` or `""` clears the category; omitting it keeps the existing one. Omitting `tagIds` keeps existing tags; `[]` clears them; another user's tag id is a 404 |
 | PATCH | `/notes/:id/pin` | yes | `{ pinned: true \| false }`, active notes only, returns updated note |
 | PATCH | `/notes/:id/favorite` | yes | `{ favorite: true \| false }`, active notes only, idempotent, returns updated note |
 | POST | `/notes/:id/view` | yes | record that I opened an active note; updates `lastViewedAt` for that note only |
@@ -191,10 +191,7 @@ backend/
   src/config/logger.js    Pino with redaction, pretty in development
   src/config/db.js        Sequelize connection, dialect options, boot retry
   src/config/migrate.js   versioned SQL migration runner (records schema_migrations)
-  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash + 004 tags/note_tags + 006 profile preferences
-  src/models/             User (incl. aiSuggestionsEnabled), Note, Favorite, RecentNote, Tag, NoteTag, PasswordResetToken, relations
-
-  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash + 004 tags/note_tags + 005 reminders/notifications
+  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash + 004 tags/note_tags + 005 reminders/notifications + 006 profile preferences + 007 optional note category
   src/models/             User, Note, Favorite, RecentNote, Tag, NoteTag, PasswordResetToken, Reminder, Notification, relations
   src/middleware/         auth + validation + notFound + global error handler
   src/utils/              AppError, asyncHandler, sanitizeHtml

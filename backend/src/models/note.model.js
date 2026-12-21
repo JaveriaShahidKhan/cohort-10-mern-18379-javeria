@@ -28,8 +28,8 @@ module.exports = (sequelize) => {
       },
       category: {
         type: DataTypes.STRING(20),
-        allowNull: false,
-        defaultValue: "Personal",
+        allowNull: true,
+        defaultValue: null,
       },
       archivedAt: {
         type: DataTypes.DATE(6),
