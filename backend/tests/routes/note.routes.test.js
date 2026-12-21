@@ -218,4 +218,44 @@ describe("notes routes: archive, trash and bulk", () => {
     }
     expect(update.called).to.equal(false);
   });
+
+  it("POST /api/notes accepts omitted, null or empty category as no category", async () => {
+    for (const body of [
+      { title: "Plan", content: "<p>Body</p>" },
+      { title: "Plan", content: "<p>Body</p>", category: null },
+      { title: "Plan", content: "<p>Body</p>", category: "" },
+    ]) {
+      const create = sinon.stub(noteService, "create").resolves({ id: 12 });
+      const response = await auth(request(app).post("/api/notes")).send(body);
+      expect(response.status, JSON.stringify(body)).to.equal(201);
+      expect(create.calledOnce, JSON.stringify(body)).to.equal(true);
+      create.restore();
+    }
+  });
+
+  it("POST /api/notes rejects an unknown category", async () => {
+    const create = sinon.stub(noteService, "create");
+    const response = await auth(request(app).post("/api/notes")).send({
+      title: "Plan",
+      content: "<p>Body</p>",
+      category: "Unknown",
+    });
+    expect(response.status).to.equal(400);
+    expect(response.body.message).to.include("category must be one of");
+    expect(create.called).to.equal(false);
+  });
+
+  it("PUT /api/notes/:id accepts null or empty category to clear it", async () => {
+    for (const category of [null, ""]) {
+      const update = sinon.stub(noteService, "update").resolves({ id: 5, category: null });
+      const response = await auth(request(app).put("/api/notes/5")).send({
+        title: "Plan",
+        content: "<p>Body</p>",
+        category,
+      });
+      expect(response.status, JSON.stringify(category)).to.equal(200);
+      expect(update.firstCall.args[2].category).to.equal(category);
+      update.restore();
+    }
+  });
 });

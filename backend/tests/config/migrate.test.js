@@ -34,6 +34,7 @@ describe("database migrations", () => {
       "004_phase7_tags_and_note_tags.sql",
       "005_reminders_notifications.sql",
       "006_profile_preferences.sql",
+      "007_optional_note_category.sql",
     ]);
     expect(migrations[1].sql).to.include("CREATE TABLE IF NOT EXISTS favorites");
     expect(migrations[1].sql).to.include("recent_notes_user_note_unique");
@@ -46,6 +47,8 @@ describe("database migrations", () => {
     expect(migrations[4].sql).to.include("CREATE TABLE IF NOT EXISTS reminders");
     expect(migrations[4].sql).to.include("CREATE TABLE IF NOT EXISTS notifications");
     expect(migrations[5].sql).to.include("ai_suggestions_enabled");
+    expect(migrations[6].sql).to.include("MODIFY COLUMN category");
+    expect(migrations[6].sql).to.include("NULL DEFAULT NULL");
   });
 
   it("applies only pending migrations and records each filename", async () => {

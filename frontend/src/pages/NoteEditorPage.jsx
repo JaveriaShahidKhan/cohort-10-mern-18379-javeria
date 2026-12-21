@@ -19,7 +19,7 @@ import {
   updateNote,
 } from "../api/notes.api";
 import { getTags } from "../api/tags.api";
-import { CATEGORIES, DEFAULT_CATEGORY } from "../constants/categories";
+import { CATEGORIES, NO_CATEGORY_LABEL } from "../constants/categories";
 import { validateNoteForSave } from "../utils/noteValidation";
 
 function mergeTagLists(existing, incoming) {
@@ -44,10 +44,10 @@ export default function NoteEditorPage() {
   const isNew = !id;
 
   // The dashboard can link to /notes/new?category=Work so the chip the visitor
-  // already picked carries over. Unknown values fall back to the default.
+  // already picked carries over. Unknown or missing values mean "No Category".
   const requestedCategory = searchParams.get("category");
   const initialCategory =
-    isNew && CATEGORIES.includes(requestedCategory) ? requestedCategory : DEFAULT_CATEGORY;
+    isNew && CATEGORIES.includes(requestedCategory) ? requestedCategory : "";
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -109,7 +109,7 @@ export default function NoteEditorPage() {
         if (signal?.cancelled) return;
         setTitle(note.title);
         setContent(note.content || "");
-        setCategory(note.category || DEFAULT_CATEGORY);
+        setCategory(note.category && CATEGORIES.includes(note.category) ? note.category : "");
         setArchivedAt(note.archivedAt || null);
         setTrashedAt(note.trashedAt || null);
         const noteTags = Array.isArray(note.tags) ? note.tags : [];
@@ -156,10 +156,16 @@ export default function NoteEditorPage() {
     setError("");
     setSaving(true);
     try {
+      const payload = {
+        title: title.trim(),
+        content,
+        category: category || null,
+        tagIds: selectedTagIds,
+      };
       if (isNew) {
-        await createNote({ title: title.trim(), content, category, tagIds: selectedTagIds });
+        await createNote(payload);
       } else {
-        await updateNote(id, { title: title.trim(), content, category, tagIds: selectedTagIds });
+        await updateNote(id, payload);
       }
       navigate("/", { replace: true, state: { flash: isNew ? "Note created" : "Note saved" } });
     } catch (requestError) {
@@ -343,6 +349,7 @@ export default function NoteEditorPage() {
           onChange={(event) => setCategory(event.target.value)}
           disabled={busy || readOnly}
         >
+          <option value="">{NO_CATEGORY_LABEL}</option>
           {CATEGORIES.map((name) => (
             <option key={name} value={name}>
               {name}

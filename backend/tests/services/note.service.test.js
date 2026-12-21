@@ -43,8 +43,17 @@ describe("note.service", () => {
       userId: 1,
       title: "Hello",
       content: "<p>keep</p>",
-      category: "Personal",
+      category: null,
     });
+  });
+
+  it("creates with no category when it is omitted, null or empty", async () => {
+    for (const category of [undefined, null, ""]) {
+      const create = sinon.stub(noteRepository, "create").resolves(fakeNote());
+      await noteService.create(1, { title: "Plan", content: "<p>x</p>", category });
+      expect(create.firstCall.args[0].category).to.equal(null);
+      create.restore();
+    }
   });
 
   it("creates with an explicit category", async () => {
@@ -84,6 +93,29 @@ describe("note.service", () => {
     await noteService.update(1, 5, { category: "Study" });
 
     expect(update.firstCall.args[1]).to.deep.equal({ category: "Study" });
+  });
+
+  it("clears the category when update sends null or an empty string", async () => {
+    for (const category of [null, ""]) {
+      const note = fakeNote({ category: "Work" });
+      sinon.stub(noteRepository, "findOneByUser").resolves(note);
+      const update = sinon.stub(noteRepository, "update").resolves({ ...note, category: null });
+
+      await noteService.update(1, 5, { category });
+
+      expect(update.firstCall.args[1]).to.deep.equal({ category: null });
+      sinon.restore();
+    }
+  });
+
+  it("keeps the existing category when update omits it", async () => {
+    const note = fakeNote({ category: "Work" });
+    sinon.stub(noteRepository, "findOneByUser").resolves(note);
+    const update = sinon.stub(noteRepository, "update").resolves(note);
+
+    await noteService.update(1, 5, { title: "New title" });
+
+    expect(update.firstCall.args[1]).to.deep.equal({ title: "New title" });
   });
 
   it("keeps the allow-listed formatting tags", () => {
