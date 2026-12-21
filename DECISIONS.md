@@ -340,6 +340,50 @@ changed; only visible naming, package metadata, docs and tests were updated
 from the old app name to Notemind (feature labels such as "All Notes" and
 localStorage keys are intentionally unchanged).
 
+## D-027 - Profile account APIs, preference storage and export/import
+
+`PATCH /api/auth/me` updates only name (2-100 chars) and email (trimmed,
+lowercased, duplicate checked, 409 on collision) and always returns the safe
+`User.toJSON()` (never the hash). `PATCH /api/auth/preferences` stores the
+boolean `aiSuggestionsEnabled` (migration `006_profile_preferences.sql`, default
+0/false); it is a preference only - no AI analysis is triggered. `PATCH
+/api/auth/password` requires the current password, enforces 8+ chars with a
+letter and a number, re-hashes with bcrypt and invalidates outstanding reset
+links without returning hashes. `DELETE /api/auth/me` requires the account
+password and deletes the user row, relying on the existing `ON DELETE CASCADE`
+foreign keys to remove notes, tags, note_tags, favorites, recent_notes and reset
+tokens; because `protect` loads the user on every request, any token for the
+deleted account immediately gets 401. Existing JWTs are not versioned on
+password change (no session-management feature yet).
+
+`GET /api/notes/export` returns an attachment named
+`notemind-notes-YYYY-MM-DD.json` with `{ app: "Notemind", schemaVersion,
+exportedAt, noteCount, notes }`. Notes include title, content, category, pinned,
+tag names, timestamps and archive/trash timestamps, and deliberately omit ids,
+`userId`, email and secrets. All states owned by the user are exported; import
+creates active copies. `POST /api/notes/import` accepts `{ notes: [...] }` or a
+plain array, caps at 500 notes and relies on the global 2 MB JSON body limit
+(413 handled explicitly). Every note is validated individually (title, category
+against the existing allow-list, boolean pinned, up to 50 tag names <= 40 chars);
+content is passed through the same HTML sanitiser as note writes; supplied
+ids/userIds are ignored and ownership is always the authenticated user. Valid
+notes are created with their tags inside one transaction; invalid items are
+skipped and reported as `{ importedCount, failedCount, totalCount, errors:
+[{ index, message }] }`, so partial failures are accurate and never overwrite
+existing notes.
+
+The Profile page (`/profile`, "Account & Preferences.") sits under the single
+global `AppHeader`/`HeaderActions` rendered by `ProtectedLayout`; auth pages do
+not use that layout. `HeaderActions` renders CTA, Notifications (label exactly
+`Notifications`) and the account link (`Account and preferences` -> `/profile`).
+Because Task 1 is not merged on this branch there is no task/reminder creation
+flow yet, so the CTA is honestly labelled "New note" and opens `/notes/new`;
+the notifications popover uses the Task 1 `/api/notifications` contract and
+shows an honest unavailable state while that API is absent. The light/dark
+toggle writes an explicit `data-theme` on `<html>` (persisted in
+`notemind.theme`), with `settings.css` mirroring the existing palette tokens;
+with no stored value the app still follows the OS preference.
+
 ## D-026 - Reminders, in-app notifications and recurring occurrence spawning
 
 Reminders are stored in `reminders` with UTC `DATETIME(6)` instants, the

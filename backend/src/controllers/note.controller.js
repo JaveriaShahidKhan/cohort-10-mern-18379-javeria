@@ -121,6 +121,26 @@ const stats = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { stats: counts } });
 });
 
+const exportNotes = asyncHandler(async (req, res) => {
+  const payload = await noteService.exportNotes(req.user.id);
+  const date = new Date().toISOString().slice(0, 10);
+
+  logger.info({ userId: req.user.id, noteCount: payload.noteCount }, "notes exported");
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="notemind-notes-${date}.json"`);
+  res.send(JSON.stringify(payload, null, 2));
+});
+
+const importNotes = asyncHandler(async (req, res) => {
+  const result = await noteService.importNotes(req.user.id, req.body);
+
+  logger.info(
+    { userId: req.user.id, importedCount: result.importedCount, failedCount: result.failedCount },
+    "notes imported",
+  );
+  res.json({ success: true, data: result });
+});
+
 const favorites = asyncHandler(async (req, res) => {
   const notes = await noteService.listFavorites(req.user.id, {
     search: req.query.search,
@@ -160,6 +180,8 @@ module.exports = {
   trashList,
   getOne,
   stats,
+  exportNotes,
+  importNotes,
   create,
   update,
   remove,

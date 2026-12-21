@@ -1,10 +1,11 @@
 import { Outlet } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import Sidebar from "./Sidebar";
+import AppHeader from "./AppHeader";
 import { NotificationsProvider } from "../context/NotificationsContext";
 
-// Every signed-in page shares the sidebar shell; ProtectedRoute guards the whole
-// branch, so the public auth pages never get the authenticated sidebar or bell.
+// Every signed-in page shares the sidebar shell, the global top bar and the
+// notifications context; auth pages live outside ProtectedRoute.
 export default function ProtectedLayout() {
   return (
     <ProtectedRoute>
@@ -12,6 +13,7 @@ export default function ProtectedLayout() {
         <div className="app-shell">
           <Sidebar />
           <div className="app-content">
+            <AppHeader />
             <Outlet />
           </div>
         </div>

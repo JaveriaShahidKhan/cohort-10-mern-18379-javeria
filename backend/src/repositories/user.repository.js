@@ -18,6 +18,10 @@ module.exports = {
     return user.update({ passwordHash });
   },
 
+  updateProfile(user, values) {
+    return user.update(values);
+  },
+
   updatePreferences(user, values) {
     return user.update(values);
   },

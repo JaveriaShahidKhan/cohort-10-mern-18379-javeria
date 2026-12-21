@@ -29,6 +29,43 @@ const me = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { user } });
 });
 
+const updateMe = asyncHandler(async (req, res) => {
+  const user = await authService.updateProfile(req.user.id, {
+    name: req.body.name,
+    email: req.body.email,
+  });
+
+  logger.info({ userId: user.id }, "profile updated");
+  res.json({ success: true, data: { user } });
+});
+
+const updatePreferences = asyncHandler(async (req, res) => {
+  const user = await authService.updatePreferences(req.user.id, {
+    aiSuggestionsEnabled: req.body.aiSuggestionsEnabled,
+  });
+
+  logger.info({ userId: user.id, aiSuggestionsEnabled: user.aiSuggestionsEnabled }, "preferences updated");
+  res.json({ success: true, data: { user } });
+});
+
+const changePassword = asyncHandler(async (req, res) => {
+  await authService.changePassword(req.user.id, {
+    currentPassword: req.body.currentPassword,
+    newPassword: req.body.newPassword,
+  });
+
+  logger.info({ userId: req.user.id }, "password changed");
+  res.json({ success: true, message: "Your password has been updated." });
+});
+
+const deleteMe = asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+  await authService.deleteAccount(userId, { password: req.body.password });
+
+  logger.info({ userId }, "account deleted");
+  res.json({ success: true, message: "Your account has been deleted." });
+});
+
 const forgotPassword = asyncHandler(async (req, res) => {
   await authService.requestPasswordReset({ email: req.body.email });
 
@@ -47,4 +84,4 @@ const resetPassword = asyncHandler(async (req, res) => {
   res.json({ success: true, message: "Your password has been updated. You can sign in now." });
 });
 
-module.exports = { signup, login, me, forgotPassword, resetPassword };
+module.exports = { signup, login, me, updateMe, updatePreferences, changePassword, deleteMe, forgotPassword, resetPassword };

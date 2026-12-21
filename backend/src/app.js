@@ -30,7 +30,8 @@ app.use(
 
 app.use(helmet());
 app.use(cors({ origin: env.clientUrl }));
-app.use(express.json({ limit: "512kb" }));
+// 2 MB keeps the import endpoint's limit aligned with the Profile UI limit.
+app.use(express.json({ limit: "2mb" }));
 
 app.use("/api", routes);
 
