@@ -383,3 +383,44 @@ shows an honest unavailable state while that API is absent. The light/dark
 toggle writes an explicit `data-theme` on `<html>` (persisted in
 `notemind.theme`), with `settings.css` mirroring the existing palette tokens;
 with no stored value the app still follows the OS preference.
+
+## D-026 - Reminders, in-app notifications and recurring occurrence spawning
+
+Reminders are stored in `reminders` with UTC `DATETIME(6)` instants, the
+submitter's IANA `timezone`, an optional `note_id` (`ON DELETE SET NULL`), a
+`recurrence` (`none`, `daily`, `weekly`, `monthly`, `custom` = every N days) and
+a nullable `series_id` (migration `005_reminders_notifications.sql`). Every read
+and write is scoped by `user_id`; a foreign reminder or foreign linked note is a
+404. `PATCH /reminders/:id/complete` locks the row in a transaction, sets
+`completed_at`, and when the reminder repeats inserts the next future occurrence
+with the same `series_id`, skipping missed occurrences. The unique
+`(series_id, remind_at)` key plus the transaction is what guarantees a recurring
+series never produces duplicate occurrences; completing an already-completed
+reminder is idempotent. Snoozing moves `remindAt` to now + minutes (1..10080)
+and marks notifications for the old occurrence read.
+
+Notifications are a separate `notifications` table with `kind` (`reminder_due` /
+`reminder_upcoming`), `scheduled_for`, `delivered_at`, `read_at`,
+`delivery_status` (`delivered`), `missed` and `error_message`. A 60-second
+in-process scheduler (`reminderScheduler.service.js`, started after migrations
+and stopped on SIGTERM/SIGINT) persists one row per reminder occurrence using the
+unique `(reminder_id, kind, scheduled_for)` key; repeated or concurrent ticks are
+therefore idempotent. Due reminders that are already late are delivered once and
+flagged `missed`; upcoming reminders inside 15 minutes produce one
+`reminder_upcoming` alert. Each reminder checks the user's
+`notificationsEnabled` / `notifyUpcoming` flags before delivery; a failed pass is
+logged and retried next tick, so a missed reminder is recovered when the API
+comes back. There is no closed-app push service in this build: the frontend polls
+`/notifications` every 60 seconds and, only after the user clicks "Enable browser
+notifications", shows a desktop `Notification` for new unread rows while the tab
+is open. Denied permission is displayed as blocked and never re-prompted.
+
+The UI adds `/reminders` (Upcoming/Overdue/Completed tabs, create/edit dialog,
+complete/reopen, snooze popover, linked-note links, delete confirmation and
+notification preferences), `/calendar` (month/week/day views, prev/next/Today,
+keyboard arrows/Home/End/PageUp/PageDown on the month grid, selected-day agenda,
+event details and create-from-date; a compact weekly agenda at <=760px),
+`/productivity` (real counts and lists from `/reminders/overview` and notes
+stats) and a shared notification bell in the sidebar and mobile header backed by
+one `NotificationsContext`. Existing Sidebar sections and Notes/Favorites/
+Recent/Archive/Trash/Tags remain unchanged; "AI Assistant" stays marked Soon.

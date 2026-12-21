@@ -1238,3 +1238,6 @@
     height: 1.75rem;
   }
 }
+
+/* Local preview only: Task 2 AppHeader owns the single visible bell. */
+.sidebar__top-actions .notification-bell { display: none !important; }

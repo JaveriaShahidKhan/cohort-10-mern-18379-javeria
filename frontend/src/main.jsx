@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
 import "./styles.css";
 import "./settings.css";
+import "./reminders.css";
 import { initTheme } from "./utils/theme";
 
 initTheme();

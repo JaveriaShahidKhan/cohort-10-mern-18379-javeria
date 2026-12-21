@@ -30,6 +30,18 @@ module.exports = (sequelize) => {
         defaultValue: false,
         field: "ai_suggestions_enabled",
       },
+      notificationsEnabled: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true,
+        field: "notifications_enabled",
+      },
+      notifyUpcoming: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true,
+        field: "notify_upcoming",
+      },
     },
     { tableName: "users" },
   );
@@ -39,6 +51,8 @@ module.exports = (sequelize) => {
     const values = { ...this.get() };
     delete values.passwordHash;
     values.aiSuggestionsEnabled = Boolean(values.aiSuggestionsEnabled);
+    values.notificationsEnabled = Boolean(values.notificationsEnabled);
+    values.notifyUpcoming = Boolean(values.notifyUpcoming);
     return values;
   };
 

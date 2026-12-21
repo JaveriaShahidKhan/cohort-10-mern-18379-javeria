@@ -7,6 +7,8 @@ const defineRecentNote = require("./recentNote.model");
 const defineTag = require("./tag.model");
 const defineNoteTag = require("./noteTag.model");
 const definePasswordResetToken = require("./passwordResetToken.model");
+const defineReminder = require("./reminder.model");
+const defineNotification = require("./notification.model");
 
 const User = defineUser(sequelize);
 const Note = defineNote(sequelize);
@@ -15,6 +17,8 @@ const RecentNote = defineRecentNote(sequelize);
 const Tag = defineTag(sequelize);
 const NoteTag = defineNoteTag(sequelize);
 const PasswordResetToken = definePasswordResetToken(sequelize);
+const Reminder = defineReminder(sequelize);
+const Notification = defineNotification(sequelize);
 
 User.hasMany(Note, { foreignKey: "userId", as: "notes", onDelete: "CASCADE" });
 Note.belongsTo(User, { foreignKey: "userId", as: "user" });
@@ -61,6 +65,16 @@ User.hasMany(PasswordResetToken, {
 });
 PasswordResetToken.belongsTo(User, { foreignKey: "userId", as: "user" });
 
+User.hasMany(Reminder, { foreignKey: "userId", as: "reminders", onDelete: "CASCADE" });
+Reminder.belongsTo(User, { foreignKey: "userId", as: "user" });
+Note.hasMany(Reminder, { foreignKey: "noteId", as: "reminders", onDelete: "SET NULL" });
+Reminder.belongsTo(Note, { foreignKey: "noteId", as: "note", onDelete: "SET NULL" });
+
+User.hasMany(Notification, { foreignKey: "userId", as: "notifications", onDelete: "CASCADE" });
+Notification.belongsTo(User, { foreignKey: "userId", as: "user" });
+Reminder.hasMany(Notification, { foreignKey: "reminderId", as: "notifications", onDelete: "CASCADE" });
+Notification.belongsTo(Reminder, { foreignKey: "reminderId", as: "reminder", onDelete: "CASCADE" });
+
 module.exports = {
   sequelize,
   User,
@@ -70,4 +84,6 @@ module.exports = {
   Tag,
   NoteTag,
   PasswordResetToken,
+  Reminder,
+  Notification,
 };

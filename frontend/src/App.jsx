@@ -5,8 +5,11 @@ import ProtectedLayout from "./components/ProtectedLayout";
 import { AuthProvider } from "./context/AuthContext";
 import AllNotes from "./pages/AllNotes";
 import Archive from "./pages/Archive";
+import Calendar from "./pages/Calendar";
 import Dashboard from "./pages/Dashboard";
 import Favorites from "./pages/Favorites";
+import Productivity from "./pages/Productivity";
+import Reminders from "./pages/Reminders";
 import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
@@ -39,6 +42,9 @@ export default function App() {
               <Route path="/tags" element={<Tags />} />
               <Route path="/archive" element={<Archive />} />
               <Route path="/trash" element={<Trash />} />
+              <Route path="/calendar" element={<Calendar />} />
+              <Route path="/reminders" element={<Reminders />} />
+              <Route path="/productivity" element={<Productivity />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/notes/new" element={<NoteEditorPage />} />
               <Route path="/notes/:id" element={<NoteEditorPage />} />
