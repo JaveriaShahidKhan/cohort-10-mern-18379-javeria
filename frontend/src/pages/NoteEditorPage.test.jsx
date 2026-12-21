@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import NoteEditorPage from "./NoteEditorPage";
@@ -111,13 +111,14 @@ describe("NoteEditorPage category dropdown", () => {
     expect(screen.getByText("Content")).toHaveAttribute("id", "content-editor-label");
 
     await user.type(screen.getByLabelText("Title"), "Plan the sprint");
+    await user.type(screen.getByLabelText("editor-mock"), "Plan the sprint body");
     await user.selectOptions(select, "Work");
     await user.click(screen.getByRole("button", { name: "Save note" }));
 
     await waitFor(() =>
       expect(createNote).toHaveBeenCalledWith({
         title: "Plan the sprint",
-        content: "",
+        content: "Plan the sprint body",
         category: "Work",
         tagIds: [],
       }),
@@ -134,12 +135,13 @@ describe("NoteEditorPage category dropdown", () => {
     expect(select).toHaveValue("Study");
 
     await user.type(screen.getByLabelText("Title"), "Revise chapter 4");
+    await user.type(screen.getByLabelText("editor-mock"), "Chapter 4 revision notes");
     await user.click(screen.getByRole("button", { name: "Save note" }));
 
     await waitFor(() =>
       expect(createNote).toHaveBeenCalledWith({
         title: "Revise chapter 4",
-        content: "",
+        content: "Chapter 4 revision notes",
         category: "Study",
         tagIds: [],
       }),
@@ -150,6 +152,59 @@ describe("NoteEditorPage category dropdown", () => {
     renderAt("/notes/new?category=Unknown");
 
     expect(screen.getByLabelText("Category")).toHaveValue("Personal");
+  });
+
+  test("blocks saving with a toast when both title and content are empty", async () => {
+    const user = userEvent.setup();
+    renderAt("/notes/new");
+
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+
+    expect(screen.getByText("Add a title and note content before saving.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(createNote).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Dismiss notification" }));
+    expect(screen.queryByText("Add a title and note content before saving.")).not.toBeInTheDocument();
+  });
+
+  test("explains via toast when only content is missing", async () => {
+    const user = userEvent.setup();
+    renderAt("/notes/new");
+
+    await user.type(screen.getByLabelText("Title"), "Plan the sprint");
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+
+    expect(screen.getByText("Add note content before saving.")).toBeInTheDocument();
+    expect(createNote).not.toHaveBeenCalled();
+  });
+
+  test("explains via toast when only the title is missing", async () => {
+    const user = userEvent.setup();
+    renderAt("/notes/new");
+
+    fireEvent.change(screen.getByLabelText("editor-mock"), { target: { value: "<p>Body text</p>" } });
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+
+    expect(screen.getByText("Add a title before saving.")).toBeInTheDocument();
+    expect(createNote).not.toHaveBeenCalled();
+  });
+
+  test("treats whitespace and empty HTML as empty content without opening a dialog", async () => {
+    const user = userEvent.setup();
+    renderAt("/notes/new");
+
+    await user.type(screen.getByLabelText("Title"), "Plan");
+    fireEvent.change(screen.getByLabelText("editor-mock"), { target: { value: "<p><br></p>" } });
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+    expect(screen.getByText("Add note content before saving.")).toBeInTheDocument();
+    expect(createNote).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("editor-mock"), { target: { value: "   " } });
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+    expect(screen.getByText("Add note content before saving.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(createNote).not.toHaveBeenCalled();
   });
 
   test("editing a note loads its saved category and saves a changed one", async () => {

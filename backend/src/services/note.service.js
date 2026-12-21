@@ -4,6 +4,7 @@
 // a row from the database.
 const sanitizeHtml = require("sanitize-html");
 const AppError = require("../utils/AppError");
+const { hasMeaningfulContent } = require("../utils/noteContent");
 const { CATEGORIES, DEFAULT_CATEGORY } = require("../constants/categories");
 const noteRepository = require("../repositories/note.repository");
 const favoriteRepository = require("../repositories/favorite.repository");
@@ -120,11 +121,18 @@ async function getOne(userId, id) {
 
 async function create(userId, { title, content, category, tagIds }) {
   const parsedTagIds = normalizeTagIds(tagIds);
+  const trimmedTitle = typeof title === "string" ? title.trim() : "";
+  if (!trimmedTitle) throw AppError.badRequest("title is required");
+  if (trimmedTitle.length > 200) throw AppError.badRequest("title must be 1 to 200 characters");
+  const normalizedCategory = normalizeCategory(category);
+  const sanitizedContent = sanitizeContent(content);
+  if (!hasMeaningfulContent(sanitizedContent)) throw AppError.badRequest("content is required");
+
   const values = {
     userId,
-    title: title.trim(),
-    content: sanitizeContent(content),
-    category: normalizeCategory(category),
+    title: trimmedTitle,
+    content: sanitizedContent,
+    category: normalizedCategory,
   };
 
   if (!parsedTagIds || parsedTagIds.length === 0) {
@@ -149,8 +157,16 @@ async function update(userId, id, values) {
   const patch = {};
   const parsedTagIds = normalizeTagIds(values.tagIds);
 
-  if (values.title !== undefined) patch.title = values.title.trim();
-  if (values.content !== undefined) patch.content = sanitizeContent(values.content);
+  // Validate the note's resulting state, not just the fields sent: a partial
+  // update must not leave a note with an empty title or empty HTML content.
+  const nextTitle = values.title !== undefined ? values.title.trim() : (note.title ?? "").trim();
+  if (!nextTitle) throw AppError.badRequest("title is required");
+  if (nextTitle.length > 200) throw AppError.badRequest("title must be 1 to 200 characters");
+  const nextContent = values.content !== undefined ? sanitizeContent(values.content) : (note.content ?? "");
+  if (!hasMeaningfulContent(nextContent)) throw AppError.badRequest("content is required");
+
+  if (values.title !== undefined) patch.title = nextTitle;
+  if (values.content !== undefined) patch.content = nextContent;
   if (values.category !== undefined) patch.category = normalizeCategory(values.category);
 
   if (parsedTagIds === undefined) return noteRepository.update(note, patch);
@@ -402,9 +418,13 @@ function validateImportNote(raw) {
   }
 
   let content = "";
-  if (raw.content !== undefined && raw.content !== null) {
-    if (typeof raw.content !== "string") errors.push("content must be text");
-    else content = sanitizeContent(raw.content);
+  if (raw.content === undefined || raw.content === null) {
+    errors.push("content is required");
+  } else if (typeof raw.content !== "string") {
+    errors.push("content must be text");
+  } else {
+    content = sanitizeContent(raw.content);
+    if (!hasMeaningfulContent(content)) errors.push("content is required");
   }
 
   let category = DEFAULT_CATEGORY;

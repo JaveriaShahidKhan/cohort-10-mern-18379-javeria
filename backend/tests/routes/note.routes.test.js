@@ -166,4 +166,56 @@ describe("notes routes: archive, trash and bulk", () => {
     }
     expect(bulkAction.called).to.equal(false);
   });
+
+  it("POST /api/notes rejects missing title or visually empty content before calling the service", async () => {
+    const create = sinon.stub(noteService, "create");
+
+    const cases = [
+      { body: { title: "Plan", content: "<p><br></p>" }, expected: "content is required" },
+      { body: { title: "Plan", content: "<p>&nbsp;</p>" }, expected: "content is required" },
+      { body: { title: "Plan", content: "   " }, expected: "content is required" },
+      { body: { title: "Plan" }, expected: "content is required" },
+      { body: { title: "   ", content: "<p>Body</p>" }, expected: "title must be 1 to 200 characters" },
+      { body: { title: "", content: "<p>Body</p>" }, expected: "title is required" },
+    ];
+
+    for (const { body, expected } of cases) {
+      const response = await auth(request(app).post("/api/notes")).send(body);
+      expect(response.status, JSON.stringify(body)).to.equal(400);
+      expect(response.body.message, JSON.stringify(body)).to.equal(expected);
+    }
+    expect(create.called).to.equal(false);
+  });
+
+  it("POST /api/notes forwards a valid title and meaningful content", async () => {
+    const create = sinon.stub(noteService, "create").resolves({ id: 12, title: "Plan", content: "<p>Body</p>" });
+
+    const response = await auth(request(app).post("/api/notes")).send({
+      title: "  Plan  ",
+      content: "<p>Body</p>",
+    });
+
+    expect(response.status).to.equal(201);
+    expect(response.body.data.note.id).to.equal(12);
+    expect(create.calledOnce).to.equal(true);
+    expect(create.firstCall.args[0]).to.equal(9);
+    expect(create.firstCall.args[1].title).to.equal("Plan");
+  });
+
+  it("PUT /api/notes/:id rejects empty or visually empty content and whitespace titles", async () => {
+    const update = sinon.stub(noteService, "update");
+
+    const cases = [
+      { body: { content: "<p><br></p>" }, expected: "content is required" },
+      { body: { content: "   " }, expected: "content is required" },
+      { body: { title: "   " }, expected: "title must be 1 to 200 characters" },
+    ];
+
+    for (const { body, expected } of cases) {
+      const response = await auth(request(app).put("/api/notes/5")).send(body);
+      expect(response.status, JSON.stringify(body)).to.equal(400);
+      expect(response.body.message, JSON.stringify(body)).to.equal(expected);
+    }
+    expect(update.called).to.equal(false);
+  });
 });

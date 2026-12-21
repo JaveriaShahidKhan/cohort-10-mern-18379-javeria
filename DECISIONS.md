@@ -424,3 +424,21 @@ event details and create-from-date; a compact weekly agenda at <=760px),
 stats) and a shared notification bell in the sidebar and mobile header backed by
 one `NotificationsContext`. Existing Sidebar sections and Notes/Favorites/
 Recent/Archive/Trash/Tags remain unchanged; "AI Assistant" stays marked Soon.
+
+## D-028 - Notes require a title and meaningful content on every save
+
+Both the editor and the API reject a note whose title is blank or whose content
+has no visible text. `backend/src/utils/noteContent.js` sanitises HTML down to
+text and strips whitespace, non-breaking spaces, zero-width characters and
+empty markup before deciding whether content exists; the frontend
+`utils/noteValidation.js` mirrors the rule with `DOMParser` so whitespace,
+`<p><br></p>` and `&nbsp;` are empty on both sides. The rule applies to `POST
+/notes`, `PUT /notes/:id` (a partial update is checked against the note's
+resulting title and content, so it cannot leave an empty legacy note behind) and
+note import. Route validators return 400 `title is required` / `content is
+required` before the controller runs, and the service repeats the check so
+direct callers cannot bypass it. `NoteEditorPage` validates before the request
+and shows a small fixed `Toast` (role `status`, auto-dismiss, dismiss button) on
+the same screen naming the missing field(s); no modal or navigation is used.
+Tests cover whitespace/empty-HTML inputs, frontend toast behaviour, route
+rejection, service validation and partial/import paths.

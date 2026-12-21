@@ -4,6 +4,7 @@ const validate = require("../middleware/validate.middleware");
 const protect = require("../middleware/auth.middleware");
 const noteController = require("../controllers/note.controller");
 const { CATEGORIES } = require("../constants/categories");
+const { hasMeaningfulContent } = require("../utils/noteContent");
 
 // Every notes route requires a valid token; ownership is enforced in the service.
 router.use(protect);
@@ -38,7 +39,17 @@ const createRules = [
     .trim()
     .isLength({ min: 1, max: 200 })
     .withMessage("title must be 1 to 200 characters"),
-  body("content").optional({ values: "null" }).isString().withMessage("content must be text"),
+  body("content")
+    .exists({ values: "null" })
+    .withMessage("content is required")
+    .bail()
+    .isString()
+    .withMessage("content must be text")
+    .bail()
+    .custom((value) => {
+      if (!hasMeaningfulContent(value)) throw new Error("content is required");
+      return true;
+    }),
   body("category")
     .optional({ values: "null" })
     .isString()
@@ -59,7 +70,15 @@ const updateRules = [
     .trim()
     .isLength({ min: 1, max: 200 })
     .withMessage("title must be 1 to 200 characters"),
-  body("content").optional({ values: "null" }).isString().withMessage("content must be text"),
+  body("content")
+    .optional()
+    .isString()
+    .withMessage("content must be text")
+    .bail()
+    .custom((value) => {
+      if (!hasMeaningfulContent(value)) throw new Error("content is required");
+      return true;
+    }),
   body("category")
     .optional({ values: "null" })
     .isString()

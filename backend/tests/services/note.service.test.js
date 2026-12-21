@@ -314,3 +314,85 @@ describe("note.service", () => {
     }
   });
 });
+
+describe("note.service required title and meaningful content", () => {
+  afterEach(() => sinon.restore());
+
+  it("rejects creating a note with a whitespace-only title", async () => {
+    const create = sinon.stub(noteRepository, "create");
+
+    for (const title of ["", "   ", "\n\t"]) {
+      try {
+        await noteService.create(1, { title, content: "<p>Body</p>" });
+        expect.fail("should have thrown");
+      } catch (error) {
+        expect(error.statusCode).to.equal(400);
+        expect(error.message).to.equal("title is required");
+      }
+    }
+    expect(create.called).to.equal(false);
+  });
+
+  it("rejects creating a note with empty, whitespace or empty-HTML content", async () => {
+    const create = sinon.stub(noteRepository, "create");
+
+    for (const content of ["", "   ", "<p></p>", "<p><br></p>", "<p>&nbsp;</p>", "<p>\u200b</p>"]) {
+      try {
+        await noteService.create(1, { title: "Plan", content });
+        expect.fail("should have thrown");
+      } catch (error) {
+        expect(error.statusCode).to.equal(400);
+        expect(error.message).to.equal("content is required");
+      }
+    }
+    expect(create.called).to.equal(false);
+  });
+
+  it("rejects updating a note to an empty title or visually empty content", async () => {
+    const note = fakeNote();
+    sinon.stub(noteRepository, "findOneByUser").resolves(note);
+    const update = sinon.stub(noteRepository, "update");
+
+    for (const values of [
+      { title: "   ", content: "<p>ok</p>" },
+      { title: "Plan", content: "<p><br></p>" },
+      { title: "Plan", content: "   " },
+    ]) {
+      try {
+        await noteService.update(1, 5, values);
+        expect.fail("should have thrown");
+      } catch (error) {
+        expect(error.statusCode).to.equal(400);
+        expect(["title is required", "content is required"]).to.include(error.message);
+      }
+    }
+    expect(update.called).to.equal(false);
+  });
+
+  it("rejects a partial update that would leave an existing empty-content note invalid", async () => {
+    const note = fakeNote({ content: "<p></p>" });
+    sinon.stub(noteRepository, "findOneByUser").resolves(note);
+    const update = sinon.stub(noteRepository, "update");
+
+    try {
+      await noteService.update(1, 5, { title: "New title" });
+      expect.fail("should have thrown");
+    } catch (error) {
+      expect(error.statusCode).to.equal(400);
+      expect(error.message).to.equal("content is required");
+    }
+    expect(update.called).to.equal(false);
+  });
+
+  it("rejects imported notes without meaningful content", async () => {
+    const create = sinon.stub(noteRepository, "create");
+    const result = await noteService.importNotes(1, {
+      notes: [{ title: "Blank", content: "<p>&nbsp;</p>" }],
+    });
+
+    expect(result.importedCount).to.equal(0);
+    expect(result.failedCount).to.equal(1);
+    expect(result.errors[0].message).to.include("content is required");
+    expect(create.called).to.equal(false);
+  });
+});
