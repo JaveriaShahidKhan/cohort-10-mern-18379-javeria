@@ -28,8 +28,8 @@ describe("ensureSchema", () => {
     const [categoryTable, categoryColumn, categoryDefinition] = addColumn.getCall(1).args;
     expect(categoryTable).to.equal("notes");
     expect(categoryColumn).to.equal("category");
-    expect(categoryDefinition.allowNull).to.equal(false);
-    expect(categoryDefinition.defaultValue).to.equal("Personal");
+    expect(categoryDefinition.allowNull).to.equal(true);
+    expect(categoryDefinition.defaultValue).to.equal(null);
   });
 
   it("adds only category when pinned is already there", async () => {

@@ -16,12 +16,13 @@ async function ensureNotesColumns(queryInterface) {
     });
   }
 
-  // Existing rows take the column default, so every old note becomes Personal.
+  // Notes may have no category. Existing rows keep their category; a legacy
+  // database that never had the column gets a nullable one.
   if (!columns.category) {
     await queryInterface.addColumn("notes", "category", {
       type: DataTypes.STRING(20),
-      allowNull: false,
-      defaultValue: "Personal",
+      allowNull: true,
+      defaultValue: null,
     });
   }
 }

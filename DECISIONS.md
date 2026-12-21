@@ -442,3 +442,16 @@ and shows a small fixed `Toast` (role `status`, auto-dismiss, dismiss button) on
 the same screen naming the missing field(s); no modal or navigation is used.
 Tests cover whitespace/empty-HTML inputs, frontend toast behaviour, route
 rejection, service validation and partial/import paths.
+
+## D-029 - Note category is optional ("No Category" = NULL)
+
+The editor's category dropdown starts at **No Category** (`value=""`) instead of
+forcing `Personal`, and shows **No Category** for a saved note whose category is
+`NULL` in both create and edit modes. The frontend sends `category: null` for
+that choice; the API accepts `null`, `""` or an omitted field on create as "no
+category", and on update `category: null`/`""` clears it while omitting the key
+keeps the existing category. Migration `007_optional_note_category.sql` changes
+`notes.category` to `NULL DEFAULT NULL` without touching existing rows, and the
+Sequelize model/schema guard match it. Existing categories, filters, dashboard
+chips and old exports/imports keep working; import defaults a missing category
+to `NULL`, and `NoteCard` labels an uncategorised note "No Category".

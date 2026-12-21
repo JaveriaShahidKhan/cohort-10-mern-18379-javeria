@@ -95,14 +95,15 @@ describe("NoteEditorPage category dropdown", () => {
     deleteNotePermanently.mockResolvedValue(5);
   });
 
-  test("new note defaults to Personal and saves the chosen category", async () => {
+  test("new note defaults to No Category and saves the chosen category", async () => {
     createNote.mockResolvedValue({ id: 1 });
     const user = userEvent.setup();
     renderAt("/notes/new");
 
     const select = screen.getByLabelText("Category");
-    expect(select).toHaveValue("Personal");
+    expect(select).toHaveValue("");
     expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      "No Category",
       "Personal",
       "Work",
       "Study",
@@ -148,10 +149,86 @@ describe("NoteEditorPage category dropdown", () => {
     );
   });
 
-  test("falls back to Personal when the category in the URL is unknown", () => {
+  test("falls back to No Category when the category in the URL is unknown", () => {
     renderAt("/notes/new?category=Unknown");
 
-    expect(screen.getByLabelText("Category")).toHaveValue("Personal");
+    expect(screen.getByLabelText("Category")).toHaveValue("");
+  });
+
+  test("saves a new note without a category", async () => {
+    createNote.mockResolvedValue({ id: 3 });
+    const user = userEvent.setup();
+    renderAt("/notes/new");
+
+    expect(screen.getByLabelText("Category")).toHaveValue("");
+    await user.type(screen.getByLabelText("Title"), "Loose thought");
+    await user.type(screen.getByLabelText("editor-mock"), "No category body");
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+
+    await waitFor(() =>
+      expect(createNote).toHaveBeenCalledWith({
+        title: "Loose thought",
+        content: "No category body",
+        category: null,
+        tagIds: [],
+      }),
+    );
+  });
+
+  test("editing a note with no category shows No Category and can assign one", async () => {
+    getNote.mockResolvedValue({
+      id: 5,
+      title: "Unfiled note",
+      content: "<p>Unfiled body</p>",
+      category: null,
+      archivedAt: null,
+      trashedAt: null,
+    });
+    updateNote.mockResolvedValue({ id: 5 });
+    const user = userEvent.setup();
+    renderAt("/notes/5");
+
+    const select = await screen.findByLabelText("Category");
+    expect(select).toHaveValue("");
+    await user.selectOptions(select, "Work");
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+
+    await waitFor(() =>
+      expect(updateNote).toHaveBeenCalledWith("5", {
+        title: "Unfiled note",
+        content: "<p>Unfiled body</p>",
+        category: "Work",
+        tagIds: [],
+      }),
+    );
+  });
+
+  test("editing can clear a category back to No Category", async () => {
+    getNote.mockResolvedValue({
+      id: 5,
+      title: "Study note",
+      content: "<p>Study body</p>",
+      category: "Study",
+      archivedAt: null,
+      trashedAt: null,
+    });
+    updateNote.mockResolvedValue({ id: 5 });
+    const user = userEvent.setup();
+    renderAt("/notes/5");
+
+    const select = await screen.findByLabelText("Category");
+    expect(select).toHaveValue("Study");
+    await user.selectOptions(select, "");
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+
+    await waitFor(() =>
+      expect(updateNote).toHaveBeenCalledWith("5", {
+        title: "Study note",
+        content: "<p>Study body</p>",
+        category: null,
+        tagIds: [],
+      }),
+    );
   });
 
   test("blocks saving with a toast when both title and content are empty", async () => {

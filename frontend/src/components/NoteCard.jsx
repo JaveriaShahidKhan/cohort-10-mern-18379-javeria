@@ -16,7 +16,7 @@ import formatDate from "../utils/formatDate";
 import stripHtml from "../utils/stripHtml";
 import { tagTone } from "../utils/tagTone";
 
-const DEFAULT_CATEGORY = "Personal";
+import { NO_CATEGORY_LABEL } from "../constants/categories";
 
 // variant drives the card's state-specific actions:
 // - active: pin/favorite/archive/move to Trash
@@ -50,7 +50,7 @@ export default function NoteCard({
 
   const preview = stripHtml(note.content) || "No content yet";
   const isEmpty = preview === "No content yet";
-  const category = note.category || DEFAULT_CATEGORY;
+  const category = note.category || NO_CATEGORY_LABEL;
   const pinLabel = note.pinned ? "Unpin note" : "Pin note";
   const favoriteLabel = note.isFavorite
     ? `Remove ${note.title} from favorites`

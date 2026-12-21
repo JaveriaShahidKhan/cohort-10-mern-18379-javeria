@@ -5,7 +5,7 @@
 const sanitizeHtml = require("sanitize-html");
 const AppError = require("../utils/AppError");
 const { hasMeaningfulContent } = require("../utils/noteContent");
-const { CATEGORIES, DEFAULT_CATEGORY } = require("../constants/categories");
+const { CATEGORIES } = require("../constants/categories");
 const noteRepository = require("../repositories/note.repository");
 const favoriteRepository = require("../repositories/favorite.repository");
 const recentNoteRepository = require("../repositories/recentNote.repository");
@@ -74,7 +74,8 @@ function sanitizeContent(content) {
 }
 
 function normalizeCategory(category) {
-  if (category === undefined || category === null || category === "") return DEFAULT_CATEGORY;
+  // No category is a real choice, not an instruction to pick a default.
+  if (category === undefined || category === null || category === "") return null;
   if (!CATEGORIES.includes(category)) {
     throw AppError.badRequest(`category must be one of: ${CATEGORIES.join(", ")}`);
   }
@@ -427,7 +428,7 @@ function validateImportNote(raw) {
     if (!hasMeaningfulContent(content)) errors.push("content is required");
   }
 
-  let category = DEFAULT_CATEGORY;
+  let category = null;
   if (raw.category !== undefined && raw.category !== null && raw.category !== "") {
     if (typeof raw.category !== "string" || !CATEGORIES.includes(raw.category)) {
       errors.push(`category must be one of: ${CATEGORIES.join(", ")}`);

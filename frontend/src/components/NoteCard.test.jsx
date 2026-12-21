@@ -125,10 +125,10 @@ describe("NoteCard details and actions", () => {
     expect(screen.getByRole("link", { name: /Alpha note/ })).toHaveAttribute("href", "/notes/1");
   });
 
-  test("defaults the category badge to Personal when a note has none", () => {
+  test("shows No Category when a note has no category", () => {
     renderCard({ note: { ...baseNote, category: undefined } });
 
-    expect(screen.getByText("Personal")).toBeInTheDocument();
+    expect(screen.getByText("No Category")).toBeInTheDocument();
   });
 
   test("calls onDelete from the direct Trash button", async () => {
