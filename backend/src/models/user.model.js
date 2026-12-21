@@ -24,6 +24,18 @@ module.exports = (sequelize) => {
         allowNull: false,
         field: "password_hash",
       },
+      notificationsEnabled: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true,
+        field: "notifications_enabled",
+      },
+      notifyUpcoming: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true,
+        field: "notify_upcoming",
+      },
     },
     { tableName: "users" },
   );
@@ -32,6 +44,8 @@ module.exports = (sequelize) => {
   User.prototype.toJSON = function toJSON() {
     const values = { ...this.get() };
     delete values.passwordHash;
+    values.notificationsEnabled = Boolean(values.notificationsEnabled);
+    values.notifyUpcoming = Boolean(values.notifyUpcoming);
     return values;
   };
 

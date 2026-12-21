@@ -117,6 +117,35 @@ success and `{ "success": false, "message": "..." }` on error.
 | DELETE | `/notes/:id/permanent` | yes | permanently delete a note in Trash; 409 for active or archived notes |
 | DELETE | `/notes/trash` | yes | empty my Trash; returns `{ deletedCount }` |
 | POST | `/notes/bulk` | yes | `{ action, ids }` with action `archive`, `unarchive`, `trash`, `restore` or `delete`; one atomic transaction, max 100 unique ids |
+| GET | `/reminders` | yes | my reminders; `?scope=all\|upcoming\|overdue\|completed`, `?search=`, `?start=`/`?end=` ISO range; includes linked `note { id, title }` |
+| POST | `/reminders` | yes | create `{ title, description?, remindAt, timezone?, recurrence?, recurrenceInterval?, noteId? }`, 201; `recurrence` is `none`, `daily`, `weekly`, `monthly` or `custom` (every N days) |
+| GET | `/reminders/overview` | yes | productivity counts and lists for a range (`?from=`, `?to=`, defaults to the current UTC day) calculated from my reminders |
+| GET | `/reminders/:id` | yes | one owned reminder (another user's is 404) |
+| PUT | `/reminders/:id` | yes | update title, description, time, timezone, recurrence, interval or linked note |
+| PATCH | `/reminders/:id/complete` | yes | `{ completed: true \| false }`; completing a recurring reminder creates exactly the next future occurrence in the same transaction |
+| PATCH | `/reminders/:id/snooze` | yes | `{ minutes }` between 1 and 10080; moves `remindAt` to now + minutes and clears unread alerts for the old occurrence |
+| DELETE | `/reminders/:id` | yes | delete an owned reminder and its notifications |
+| GET | `/notifications` | yes | my notifications newest first with `unreadCount`; `?unread=true`, `?limit=1..100` |
+| PATCH | `/notifications/:id/read` | yes | mark one owned notification read |
+| POST | `/notifications/read-all` | yes | mark all my unread notifications read |
+| GET | `/notifications/preferences` | yes | `{ notificationsEnabled, notifyUpcoming }` |
+| PATCH | `/notifications/preferences` | yes | update either boolean preference |
+
+**Reminders and notifications.** Reminders store UTC instants (`DATETIME(6)`) and
+the submitter's IANA timezone; the UI renders every instant in the viewer's local
+timezone. A reminder may link to an owned note (another user's note id is a 404).
+Recurring reminders (`daily`, `weekly`, `monthly` or custom every N days) keep a
+`series_id`; completing one closes it and inserts the next future occurrence in a
+single transaction, and the unique `(series_id, remind_at)` key prevents duplicate
+occurrences. The API process runs a reminder scheduler every
+`REMINDER_SCHEDULER_INTERVAL_MS` (default 60000): it persists in-app `reminder_due`
+notifications for due/missed reminders and `reminder_upcoming` notifications 15
+minutes before an upcoming one, honouring the user's notification preferences.
+The unique `(reminder_id, kind, scheduled_for)` key makes repeated ticks idempotent,
+a failed pass is logged and retried on the next tick, and notifications expose
+`deliveryStatus: "delivered"` plus `missed`. There is **no closed-app push
+channel**: browser Notification permission is only requested by an explicit button
+and alerts are shown only while the app is open in a tab.
 
 Signup and login are rate limited to 20 requests per 15 minutes per IP. Note
 content is sanitised on the server (allow-list: `p b i u strong em ul ol li h1-h3
@@ -150,13 +179,13 @@ backend/
   src/config/logger.js    Pino with redaction, pretty in development
   src/config/db.js        Sequelize connection, dialect options, boot retry
   src/config/migrate.js   versioned SQL migration runner (records schema_migrations)
-  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash + 004 tags/note_tags
-  src/models/             User, Note, Favorite, RecentNote, Tag, NoteTag, PasswordResetToken, relations
+  migrations/             001 baseline + 002 favorites/recent_notes + 003 archive/trash + 004 tags/note_tags + 005 reminders/notifications
+  src/models/             User, Note, Favorite, RecentNote, Tag, NoteTag, PasswordResetToken, Reminder, Notification, relations
   src/middleware/         auth + validation + notFound + global error handler
   src/utils/              AppError, asyncHandler, sanitizeHtml
-  src/routes/             /api router: health, auth, tags, notes (favorites/recent/archive/trash/bulk included)
-  src/repositories/       user, note, favorite, recent-note and tag SQL, scoped by user_id
-  src/services/           auth, notes, tags, favorites/recent activity, mail rules
+  src/routes/             /api router: health, auth, tags, reminders, notifications, notes (favorites/recent/archive/trash/bulk included)
+  src/repositories/       user, note, favorite, recent-note, tag, reminder and notification SQL, scoped by user_id
+  src/services/           auth, notes, tags, favorites/recent activity, mail, reminders, notifications, reminder scheduler
   src/controllers/        thin request/response handlers
   src/app.js              Express app: logging, helmet, cors, routes, 404, errors
   src/server.js           connect, run migrations, listen, graceful shutdown
@@ -164,11 +193,12 @@ backend/
                           (services, controllers, repositories, migrations, middleware, utils)
   Dockerfile              node:22-slim, npm ci --omit=dev, non-root; copies src + migrations
 frontend/
-  src/api/                axios instance (token, 401 handling) + auth/notes/tags clients
-  src/context/            AuthContext: session, login, signup, logout
-  src/components/         Sidebar, ProtectedLayout, NoteCard, NoteCollectionPage, ManagedNotesPage, FiltersPanel, TagSelector, TagDialog, NoteEditor, dialogs
-  src/pages/              Login, Signup, Dashboard, AllNotes, Favorites, Recent, Tags, Archive, Trash, NoteEditorPage, Profile, NotFound
-  src/utils/              stripHtml, formatDate, noteFilters, sortNotes, sortRecentNotes, viewPreference, tagTone
+  src/api/                axios instance (token, 401 handling) + auth/notes/tags/reminders/notifications clients
+  src/context/            AuthContext (session), NotificationsContext (shared bell, 60s poll, explicit browser alerts)
+  src/components/         Sidebar, ProtectedLayout, NoteCard, NoteCollectionPage, ManagedNotesPage, FiltersPanel, TagSelector, TagDialog, NoteEditor, NotificationBell, ReminderDialog, ReminderDetail, dialogs
+  src/pages/              Login, Signup, Dashboard, AllNotes, Favorites, Recent, Tags, Archive, Trash, Calendar, Reminders, Productivity, NoteEditorPage, Profile, NotFound
+  src/utils/              stripHtml, formatDate, noteFilters, sortNotes, sortRecentNotes, viewPreference, tagTone, reminderDates
+  reminders.css           Task 1 reminders/calendar/productivity styles built on the existing tokens
   nginx.conf              SPA fallback + /api proxy
   Dockerfile              Vite build -> nginx:1.29-alpine
 ```
@@ -195,6 +225,15 @@ focused tests (`backend/tests/services/tag.service.test.js`,
 build, live API checks and Playwright flows were run. The complete backend and
 frontend suites and coverage were intentionally not re-run; run them in the
 comprehensive testing phase.
+
+Task 1 (Reminders, Calendar & Productivity) followed the same fast-phase
+workflow: `backend/tests/services/reminder.service.test.js` (11 specs),
+`backend/tests/config/migrate.test.js`, and `frontend/src/components/Sidebar.test.jsx`
+were run (15 backend + 20 frontend passing), both lints and the frontend build
+passed, and live checks covered 45 API assertions (including the real 60s
+scheduler delivery, ownership, recurrence and preference persistence) and 41
+Playwright UI assertions with zero console/page errors. The complete suites were
+intentionally not re-run.
 
 Unit tests do not prove the flow: exercise the running stack before calling a
 change done.

@@ -7,6 +7,7 @@ const { ensureSchema } = require("./config/schema");
 // shared model definitions.
 const { sequelize } = require("./models");
 const app = require("./app");
+const { startReminderScheduler, stopReminderScheduler } = require("./services/reminderScheduler.service");
 
 async function start() {
   await connectDatabase();
@@ -24,11 +25,16 @@ async function start() {
     logger.info({ port: env.port, nodeEnv: env.nodeEnv }, "api listening");
   });
 
+  // In-app reminder delivery runs in-process on a timer; it is separate from
+  // HTTP requests and safe to start after migrations have completed.
+  startReminderScheduler();
+
   let shuttingDown = false;
   const shutdown = (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info({ signal }, "shutting down");
+    stopReminderScheduler();
     server.close(async () => {
       await sequelize.close().catch(() => {});
       process.exit(0);
