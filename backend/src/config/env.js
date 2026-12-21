@@ -69,7 +69,7 @@ function loadEnv() {
         secure: readBool("SMTP_SECURE", false),
         user: smtpUser,
         pass: smtpPass,
-        from: process.env.SMTP_FROM || "Notes App <no-reply@notes.local>",
+        from: process.env.SMTP_FROM || "Notemind <no-reply@notemind.local>",
       }
     : null;
 

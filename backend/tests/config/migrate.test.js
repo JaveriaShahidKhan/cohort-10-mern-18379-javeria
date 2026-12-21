@@ -40,6 +40,8 @@ describe("database migrations", () => {
     expect(migrations[2].sql).to.include("trashed_at");
     expect(migrations[2].sql).to.include("notes_user_archive_trash_idx");
     expect(migrations[3].sql).to.include("note_tags");
+    expect(migrations[3].sql).to.include("CREATE TABLE IF NOT EXISTS tags");
+    expect(migrations[3].sql).to.include("CREATE TABLE IF NOT EXISTS note_tags");
     expect(migrations[4].sql).to.include("CREATE TABLE IF NOT EXISTS reminders");
     expect(migrations[4].sql).to.include("CREATE TABLE IF NOT EXISTS notifications");
   });

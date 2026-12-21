@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Pencil, Plus, Search, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import Alert from "../components/Alert";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Loader from "../components/Loader";
+import Logo from "../components/Logo";
 import TagDialog from "../components/TagDialog";
 import { apiErrorMessage } from "../api/axiosInstance";
 import { createTag, deleteTag, getTags, renameTag } from "../api/tags.api";
@@ -198,7 +199,7 @@ export default function Tags() {
 
       {!loading && !loadError && !hasTags ? (
         <section className="card empty tags-page__empty">
-          <TagIcon size={30} aria-hidden="true" />
+          <Logo variant="icon" size={56} className="empty__logo" />
           <h2>No tags yet</h2>
           <p className="muted">Create tags to group notes across categories.</p>
           <div className="empty__actions">
@@ -212,7 +213,7 @@ export default function Tags() {
 
       {!loading && !loadError && hasTags && filteredTags.length === 0 ? (
         <section className="card empty tags-page__empty">
-          <Search size={28} aria-hidden="true" />
+          <Logo variant="icon" size={56} className="empty__logo" />
           <h2>No tags match &ldquo;{search.trim()}&rdquo;</h2>
           <p className="muted">Try another name or clear the search.</p>
           <div className="empty__actions">

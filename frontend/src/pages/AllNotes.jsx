@@ -17,6 +17,7 @@ import Alert from "../components/Alert";
 import ConfirmDialog from "../components/ConfirmDialog";
 import FiltersPanel from "../components/FiltersPanel";
 import Loader from "../components/Loader";
+import Logo from "../components/Logo";
 import NoteCard from "../components/NoteCard";
 import { apiErrorMessage } from "../api/axiosInstance";
 import { bulkNotes, getNotes, setNoteArchived, setNoteFavorite, setNotePinned, trashNote } from "../api/notes.api";
@@ -612,6 +613,7 @@ export default function AllNotes() {
 
       {!loading && !loadError && visibleCount === 0 ? (
         <section className="card empty all-notes__empty">
+          <Logo variant="icon" size={56} className="empty__logo" />
           <h2>{emptyTitle}</h2>
           <p className="muted">{emptyMessage}</p>
           <div className="empty__actions">

@@ -1,4 +1,11 @@
-# Notes App
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/src/assets/logo-dark.png">
+    <img src="frontend/src/assets/logo.png" alt="Notemind" width="320">
+  </picture>
+</p>
+
+# Notemind
 
 A full-stack notes application: sign up, log in, and manage your own private
 rich-text notes. Built for the Cohort 10 MERN assignment (Node.js + Express,
@@ -11,6 +18,16 @@ React + Vite, MySQL).
 The work is delivered as one stacked pull request per roadmap phase: see
 `roadmap.md` for the phase list and `DECISIONS.md` for the choices taken along
 the way.
+
+## Branding
+
+The original artwork is kept unchanged at `frontend/src/assets/logo-original.jpg`.
+Derived PNGs (`logo.png`, `logo-dark.png`, `logo-icon.png`, `logo-icon-dark.png`)
+power the reusable `frontend/src/components/Logo.jsx` component, which switches
+to the cream-on-dark variant automatically via `prefers-color-scheme`. Favicons,
+the Apple/Android icons, `og-image.png` and the email header logo
+(`/email-logo.png`) live in `frontend/public/`; the app title, theme color and
+Open Graph metadata are set in `frontend/index.html`.
 
 ## Status
 
@@ -228,7 +245,7 @@ change done.
 on the host, and `backend/src/config/env.js` is the authoritative list of
 backend variables.
 
-## Notes
+## Local development notes
 
 - This checkout is local development only. Nothing here deploys.
 - `.env` is gitignored; every new variable goes into `.env.example` with a comment.

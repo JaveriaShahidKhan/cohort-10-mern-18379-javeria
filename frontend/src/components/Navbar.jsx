@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import Logo from "./Logo";
 import { getFirstName } from "../utils/greeting";
 
 function initialFor(user) {
@@ -93,8 +94,13 @@ export default function Navbar() {
   return (
     <header className="navbar">
       <div className="navbar__inner">
-        <Link className="navbar__brand" to="/">
-          Notes
+        <Link
+          className="navbar__brand"
+          to={user ? "/" : "/login"}
+          aria-label={user ? "Notemind dashboard" : "Notemind sign in"}
+        >
+          <Logo variant="full" size={32} className="navbar__brand-full" />
+          <Logo variant="icon" size={32} className="navbar__brand-icon" />
         </Link>
 
         <nav className="navbar__links" aria-label="Main">

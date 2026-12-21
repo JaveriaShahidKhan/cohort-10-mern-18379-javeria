@@ -1,8 +1,8 @@
 {
-  "name": "notes-app-backend",
+  "name": "notemind-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "Express + Sequelize + MySQL API for the Notes app (Cohort 10 assignment)",
+  "description": "Express + Sequelize + MySQL API for Notemind (Cohort 10 assignment)",
   "main": "src/server.js",
   "engines": {
     "node": ">=22"

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import Alert from "../components/Alert";
+import Logo from "../components/Logo";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
 
@@ -69,6 +70,9 @@ export default function Signup() {
   return (
     <main className="auth">
       <section className="card auth__card">
+        <div className="auth__logo">
+          <Logo variant="full" size={60} />
+        </div>
         <h1>Create your account</h1>
         <p className="muted">Your notes are private to you.</p>
 
