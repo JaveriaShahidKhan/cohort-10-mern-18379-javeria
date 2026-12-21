@@ -6,6 +6,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import Loader from "../components/Loader";
 import NoteEditor from "../components/NoteEditor";
 import TagSelector from "../components/TagSelector";
+import Toast from "../components/Toast";
 import { apiErrorMessage } from "../api/axiosInstance";
 import {
   createNote,
@@ -19,6 +20,7 @@ import {
 } from "../api/notes.api";
 import { getTags } from "../api/tags.api";
 import { CATEGORIES, DEFAULT_CATEGORY } from "../constants/categories";
+import { validateNoteForSave } from "../utils/noteValidation";
 
 function mergeTagLists(existing, incoming) {
   const map = new Map((existing || []).map((tag) => [Number(tag.id), tag]));
@@ -63,6 +65,9 @@ export default function NoteEditorPage() {
   const [actionError, setActionError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [confirmAction, setConfirmAction] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const dismissToast = useCallback(() => setToast(null), []);
 
   const readOnly = Boolean(archivedAt || trashedAt);
   const isTrashed = Boolean(trashedAt);
@@ -141,8 +146,10 @@ export default function NoteEditorPage() {
     event.preventDefault();
     if (readOnly) return;
 
-    if (!title.trim()) {
-      setError("Give the note a title before saving");
+    const validation = validateNoteForSave({ title, content });
+    if (!validation.valid) {
+      setError("");
+      setToast({ id: Date.now(), message: validation.message });
       return;
     }
 
@@ -436,6 +443,8 @@ export default function NoteEditorPage() {
         onConfirm={handleConfirmDanger}
         onCancel={() => setConfirmAction(null)}
       />
+
+      <Toast message={toast?.message ?? ""} onDismiss={dismissToast} />
     </main>
   );
 }

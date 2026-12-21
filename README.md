@@ -109,8 +109,8 @@ success and `{ "success": false, "message": "..." }` on error.
 | GET | `/notes/archive` | yes | my archived notes, newest archived first; supports `?search=` / `?category=` |
 | GET | `/notes/trash` | yes | my trashed notes, newest trashed first; supports `?search=` / `?category=` |
 | GET | `/notes/:id` | yes | one note (any state owned by me, so the editor can show archive/trash actions) |
-| POST | `/notes` | yes | create, 201; optional `tagIds: []` (owned tags only) |
-| PUT | `/notes/:id` | yes | update title, content, category and/or `tagIds` (active notes only; 409 when archived or trashed). Omitting `tagIds` keeps existing tags; `[]` clears them; another user's tag id is a 404 |
+| POST | `/notes` | yes | create, 201; requires a non-blank `title` and meaningful `content` (whitespace/empty HTML rejected with 400 `content is required`); optional `tagIds: []` (owned tags only) |
+| PUT | `/notes/:id` | yes | update title, content, category and/or `tagIds` (active notes only; 409 when archived or trashed). Blank titles or visually empty content are rejected with 400; resulting note must still have both. Omitting `tagIds` keeps existing tags; `[]` clears them; another user's tag id is a 404 |
 | PATCH | `/notes/:id/pin` | yes | `{ pinned: true \| false }`, active notes only, returns updated note |
 | PATCH | `/notes/:id/favorite` | yes | `{ favorite: true \| false }`, active notes only, idempotent, returns updated note |
 | POST | `/notes/:id/view` | yes | record that I opened an active note; updates `lastViewedAt` for that note only |
@@ -157,7 +157,12 @@ and alerts are shown only while the app is open in a tab.
 Signup and login are rate limited to 20 requests per 15 minutes per IP. Note
 content is sanitised on the server (allow-list: `p b i u strong em ul ol li h1-h3
 a br blockquote code pre`); scripts and event handlers are stripped. Every note
-query is scoped to `user_id`, so another user's note is a 404, never a 403.
+write requires a non-blank title and meaningful content: whitespace-only,
+empty HTML (`<p><br></p>`, `&nbsp;`) and invisible characters are treated as
+empty and rejected with 400 on create, update and import. The editor mirrors this
+rule and shows a small in-page toast naming what is missing instead of opening a
+dialog. Every note query is scoped to `user_id`, so another user's note is a 404,
+never a 403.
 
 ```bash
 TOKEN=$(curl -s -X POST http://169.58.108.61:9100/api/auth/login \
