@@ -1734,3 +1734,40 @@
     flex-direction: column;
   }
 }
+
+/* Keep the sidebar account block anchored below a scrollable nav. Adding the
+   productivity links made the nav taller than shorter viewports, so without
+   this the last rows painted over the account section. */
+.sidebar__top,
+.sidebar__new-note,
+.sidebar__account {
+  flex: 0 0 auto;
+}
+
+.sidebar__scroll {
+  min-height: 0;
+  padding-right: 2px;
+  margin-right: -2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.sidebar__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar__scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+.sidebar--collapsed .sidebar__scroll,
+.sidebar--drawer .sidebar__scroll {
+  overflow-y: visible;
+  overflow-x: visible;
+  padding-right: 0;
+  margin-right: 0;
+}
