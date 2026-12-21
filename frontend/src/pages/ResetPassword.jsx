@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Alert from "../components/Alert";
+import Logo from "../components/Logo";
 import { apiErrorMessage } from "../api/axiosInstance";
 import { resetPassword } from "../api/auth.api";
 
@@ -58,6 +59,9 @@ export default function ResetPassword() {
     return (
       <main className="auth">
         <section className="card auth__card">
+          <div className="auth__logo">
+            <Logo variant="full" size={60} />
+          </div>
           <h1>Choose a new password</h1>
           <Alert>This reset link is missing its token. Request a new link to continue.</Alert>
           <p className="muted auth__switch">
@@ -72,6 +76,9 @@ export default function ResetPassword() {
     return (
       <main className="auth">
         <section className="card auth__card">
+          <div className="auth__logo">
+            <Logo variant="full" size={60} />
+          </div>
           <h1>Choose a new password</h1>
           <Alert tone="success">Your password has been updated.</Alert>
           <p className="muted auth__switch">
@@ -85,6 +92,9 @@ export default function ResetPassword() {
   return (
     <main className="auth">
       <section className="card auth__card">
+        <div className="auth__logo">
+          <Logo variant="full" size={60} />
+        </div>
         <h1>Choose a new password</h1>
         <p className="muted">Pick something at least 8 characters long with a letter and a number.</p>
 

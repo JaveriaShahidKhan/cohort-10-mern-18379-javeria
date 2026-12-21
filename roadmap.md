@@ -1,4 +1,4 @@
-# Notes App: Detailed Project Roadmap
+# Notemind: Detailed Project Roadmap
 **Stack:** Node.js + Express, React (Vite), MySQL, Pino, Mocha/Chai, Jest, SonarQube, Git
 
 ---
@@ -24,7 +24,7 @@
 
 ## 1. Project Overview
 
-A full-stack Notes web app. Users can sign up, log in, and manage their own private notes (create, edit, delete) with a rich text editor. The project also needs logging, global exception handling, unit tests, SonarQube code analysis, and clean Git workflow.
+A full-stack Notemind web app. Users can sign up, log in, and manage their own private notes (create, edit, delete) with a rich text editor. The project also needs logging, global exception handling, unit tests, SonarQube code analysis, and clean Git workflow.
 
 ### Core features
 - User authentication and authorization (signup, login, logout)
@@ -72,7 +72,7 @@ A full-stack Notes web app. Users can sign up, log in, and manage their own priv
 ## 3. Folder Structure
 
 ```
-notes-app/
+notemind/
 ├── roadmap.md
 ├── DECISIONS.md
 ├── README.md
@@ -267,7 +267,7 @@ Base URL: `/api`
 **Goal:** A clean repo where both apps run.
 
 **Tasks**
-- [x] Create GitHub repo `notes-app` and clone it
+- [x] Create GitHub repo `notemind` and clone it
 - [x] Create `main` and `develop` branches
 - [x] Create folders `backend` and `frontend`
 - [x] Add `.gitignore` (node_modules, .env, coverage, dist, .scannerwork, logs)
@@ -553,8 +553,8 @@ module.exports = (err, req, res, next) => {
 - [ ] Add `sonar-project.properties` in the root:
 
 ```
-sonar.projectKey=notes-app
-sonar.projectName=Notes App
+sonar.projectKey=notemind
+sonar.projectName=Notemind
 sonar.sources=backend/src,frontend/src
 sonar.tests=backend/tests,frontend/src/__tests__
 sonar.exclusions=**/node_modules/**,**/coverage/**,**/dist/**

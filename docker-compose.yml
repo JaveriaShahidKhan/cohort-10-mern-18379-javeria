@@ -1,4 +1,4 @@
-# Notes app (Cohort 10 assignment). Base file only - this checkout is local
+# Notemind (Cohort 10 assignment). Base file only - this checkout is local
 # development, nothing here deploys and no overlay is ever auto-loaded.
 #
 # Host ports in use by other projects on this machine: 5100, 5200, 4000, 4001,
@@ -78,7 +78,7 @@ services:
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_SECURE: ${SMTP_SECURE:-false}
-      SMTP_FROM: ${SMTP_FROM:-Notes App <no-reply@notes.local>}
+      SMTP_FROM: ${SMTP_FROM:-Notemind <no-reply@notemind.local>}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       RESET_TOKEN_TTL_MINUTES: ${RESET_TOKEN_TTL_MINUTES:-30}

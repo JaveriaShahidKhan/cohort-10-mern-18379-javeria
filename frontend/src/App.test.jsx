@@ -39,5 +39,6 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Notemind" })).toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import Alert from "../components/Alert";
+import Logo from "../components/Logo";
 import { apiErrorMessage } from "../api/axiosInstance";
 import { forgotPassword } from "../api/auth.api";
 
@@ -41,6 +42,9 @@ export default function ForgotPassword() {
   return (
     <main className="auth">
       <section className="card auth__card">
+        <div className="auth__logo">
+          <Logo variant="full" size={60} />
+        </div>
         <h1>Reset your password</h1>
         <p className="muted">
           Enter the email you signed up with and we will send you a link to choose a new password.

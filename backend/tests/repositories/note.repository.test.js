@@ -38,7 +38,9 @@ describe("note.repository", () => {
 
     await noteRepository.findOneByUser(1, 5);
 
-    expect(findOne.firstCall.args[0]).to.deep.equal({ where: { id: 1, userId: 5 } });
+    const options = findOne.firstCall.args[0];
+    expect(options.where).to.deep.equal({ id: 1, userId: 5 });
+    expect(options.include[0].as).to.equal("tags");
   });
 
   it("findOneByUser can include the caller's favorite flag", async () => {
@@ -47,10 +49,12 @@ describe("note.repository", () => {
     await noteRepository.findOneByUser(1, 5, { includeFavorite: true });
 
     const options = findOne.firstCall.args[0];
+    const favorite = options.include.find((entry) => entry.as === "favorite");
     expect(options.where).to.deep.equal({ id: 1, userId: 5 });
-    expect(options.include[0].as).to.equal("favorite");
-    expect(options.include[0].required).to.equal(false);
-    expect(options.include[0].where).to.deep.equal({ userId: 5 });
+    expect(options.include.some((entry) => entry.as === "tags")).to.equal(true);
+    expect(favorite.as).to.equal("favorite");
+    expect(favorite.required).to.equal(false);
+    expect(favorite.where).to.deep.equal({ userId: 5 });
   });
 
   it("findAllByUser includes the caller's favorite flag without changing the sort", async () => {
@@ -59,8 +63,10 @@ describe("note.repository", () => {
     await noteRepository.findAllByUser(5);
 
     const options = findAll.firstCall.args[0];
-    expect(options.include[0].as).to.equal("favorite");
-    expect(options.include[0].where).to.deep.equal({ userId: 5 });
+    const favorite = options.include.find((entry) => entry.as === "favorite");
+    expect(favorite.as).to.equal("favorite");
+    expect(favorite.where).to.deep.equal({ userId: 5 });
+    expect(options.include.some((entry) => entry.as === "tags")).to.equal(true);
     expect(options.order).to.deep.equal([["pinned", "DESC"], ["updatedAt", "DESC"], ["id", "DESC"]]);
   });
 

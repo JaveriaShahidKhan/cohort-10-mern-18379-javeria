@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Alert from "../components/Alert";
+import Logo from "../components/Logo";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/axiosInstance";
 
@@ -60,6 +61,9 @@ export default function Login() {
   return (
     <main className="auth">
       <section className="card auth__card">
+        <div className="auth__logo">
+          <Logo variant="full" size={60} />
+        </div>
         <h1>Welcome back</h1>
         <p className="muted">Sign in to read and write your notes.</p>
 

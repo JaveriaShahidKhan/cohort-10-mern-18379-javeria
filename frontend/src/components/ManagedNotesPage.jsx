@@ -16,6 +16,7 @@ import Alert from "./Alert";
 import ConfirmDialog from "./ConfirmDialog";
 import FiltersPanel from "./FiltersPanel";
 import Loader from "./Loader";
+import Logo from "./Logo";
 import NoteCard from "./NoteCard";
 import { apiErrorMessage } from "../api/axiosInstance";
 import {
@@ -674,9 +675,7 @@ export default function ManagedNotesPage({ variant }) {
 
       {!loading && !loadError && visibleCount === 0 ? (
         <section className="card empty collection-page__empty">
-          <span className="collection-page__empty-icon" aria-hidden="true">
-            <HeaderIcon size={24} />
-          </span>
+          <Logo variant="icon" size={56} className="empty__logo" />
           <h2>{emptyTitle}</h2>
           <p className="muted">{emptyMessage}</p>
           <div className="empty__actions">

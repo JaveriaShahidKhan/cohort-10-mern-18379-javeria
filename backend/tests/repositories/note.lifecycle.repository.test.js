@@ -24,8 +24,10 @@ describe("note.repository archive and trash", () => {
     const archived = symbolValues(options.where.archivedAt);
     expect(archived.key).to.equal(Op.ne);
     expect(archived.value).to.equal(null);
+    const favoriteInclude = options.include.find((entry) => entry.as === "favorite");
+    expect(favoriteInclude.as).to.equal("favorite");
+    expect(options.include.some((entry) => entry.as === "tags")).to.equal(true);
     expect(options.where.category).to.equal("Work");
-    expect(options.include[0].as).to.equal("favorite");
     expect(options.order).to.deep.equal([
       ["archivedAt", "DESC"],
       ["id", "DESC"],
@@ -43,7 +45,8 @@ describe("note.repository archive and trash", () => {
     expect(trashed.key).to.equal(Op.ne);
     expect(trashed.value).to.equal(null);
     expect(options.where.archivedAt).to.equal(undefined);
-    expect(options.include[0].as).to.equal("favorite");
+    expect(options.include.some((entry) => entry.as === "favorite")).to.equal(true);
+    expect(options.include.some((entry) => entry.as === "tags")).to.equal(true);
     expect(options.order).to.deep.equal([
       ["trashedAt", "DESC"],
       ["id", "DESC"],
